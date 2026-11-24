@@ -2,6 +2,9 @@
 
 Talk projects update with `npm run upgrade` (see README → Updating a talk).
 
+## Unreleased
+- **Poster theme** (`themes/poster/`, optional, not part of the engine files `upgrade` replaces): a full-bleed colour per scene, Fraunces serif, cream sheets for code and screenshots, a giant outlined scene number, a night edition. Ships `poster.css`, `Sheet`/`Mono`/`Shot`/`BigTitle`/`Stamp`/`Say`/`ToneTheme`/`Numeral`, a theme-independent accessibility kit (`ThemeToggle`, `StagePicture`, `LiveRegion`, `SrNav`), `tools/contrast.mjs` (WCAG AA over every tone and both editions), a six-scene example and `install.sh`. Not yet checked with `CodeBlock` (its `--code-*` colours are not set by the theme).
+
 ## 0.9.1
 - Fix: the offline check no longer fails a build whose code snippets show an Android XML namespace
   (`http://schemas.android.com/apk/…`, as in a manifest or an `xmlns:app` attribute). It is text on a slide, never fetched.
