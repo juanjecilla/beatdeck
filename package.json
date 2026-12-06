@@ -1,7 +1,7 @@
 {
   "name": "beatdeck",
   "private": true,
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Talks as beats, not slides: a fixed 1920×1080 React stage where one click is one beat. Offline, deterministic, with presenter view.",
   "license": "MIT",
   "author": "Borja Pérez Francés",
@@ -13,7 +13,8 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/build.mjs",
-    "present": "npm run build && vite preview --host 127.0.0.1 --port 4173 --strictPort --open",
+    "present": "node scripts/present.mjs",
+    "doctor": "node scripts/doctor.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "verify": "node scripts/verify.mjs dist artifacts/verify",
     "shot": "node scripts/shot.mjs",
@@ -21,7 +22,7 @@
     "example:kernel-panic": "vite --mode kernel-panic",
     "build:kernel-panic": "node scripts/build.mjs --mode kernel-panic",
     "verify:kernel-panic": "node scripts/verify.mjs dist-kernel-panic artifacts/verify-kernel-panic --diff=4 --max-wait=9000",
-    "present:kernel-panic": "npm run build:kernel-panic && vite preview --mode kernel-panic --host 127.0.0.1 --port 4173 --strictPort --open",
+    "present:kernel-panic": "node scripts/present.mjs --mode kernel-panic",
     "typecheck": "tsc --noEmit -p .",
     "init": "node scripts/init.mjs",
     "example:i18n": "vite --mode i18n",

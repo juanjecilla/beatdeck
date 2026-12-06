@@ -3,6 +3,7 @@ import { STAGE_H, STAGE_W, StageScale } from './stage';
 import { deck, useDeck } from '../engine';
 import { bindKeys, localTarget, startCursorAutoHide } from '../navigation';
 import { startStageSync } from '../presenter';
+import { startKeepAwake } from '../wakeLock';
 import { parseHash } from '../persistence';
 import { flags } from '../flags';
 import { LOCALE } from '../locale';
@@ -75,6 +76,7 @@ export function App({ def }: { def: DeckDefinition<any> }) {
     });
     const offCursor = startCursorAutoHide(def.cursorHideMs ?? 2000);
     const offSync = startStageSync();
+    const offAwake = startKeepAwake();
     const onHash = () => {
       const p = parseHash(location.hash);
       const st = deck.getState();
@@ -86,7 +88,7 @@ export function App({ def }: { def: DeckDefinition<any> }) {
     window.addEventListener('wheel', block, { passive: false });
     window.addEventListener('touchmove', block, { passive: false });
     return () => {
-      offKeys(); offCursor(); offSync();
+      offKeys(); offCursor(); offSync(); offAwake();
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('wheel', block);
       window.removeEventListener('touchmove', block);

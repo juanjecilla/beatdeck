@@ -55,3 +55,7 @@ _Avoid_: dictionary, resource file, translation file
 **Beat map**:
 The list of scenes and beats of a talk, shared by all its locales.
 _Avoid_: outline, agenda
+
+**Keep-awake**:
+While the deck is fullscreen or being presented, the screen must not dim, lock or sleep.
+_Avoid_: wake lock, caffeinate (how it is done, not what it is), anti-sleep

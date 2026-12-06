@@ -25,7 +25,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { auditFrame, builtLocales, contactSheet, coveredWarnings, edgeWarnings, imageDiff, launchBrowser, missingFromSource, name, settle as settleOn, sleep, startServer } from './lib.mjs';
+import { auditFrame, builtLocales, contactSheet, coveredWarnings, edgeWarnings, imageDiff, launchBrowser, missingFromSource, name, nonLoopbackHost, settle as settleOn, sleep, startServer } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const pos = args.filter((a) => !a.startsWith('--'));
@@ -240,4 +240,6 @@ errors.forEach((e) => console.log('    ' + e));
 remote.forEach((u) => console.log('    remote: ' + u));
 if (slow.length) console.log(`  still animating after ${MAX_WAIT} ms (frame taken anyway): ${slow.join(', ')}`);
 console.log(`  frames, contact sheet, report → ${OUT}/`);
+const lanHost = Object.entries(JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {}).map(([k, v]) => [k, k.startsWith('present') ? nonLoopbackHost(v) : null]).find(([, h]) => h);
+if (lanHost) console.log(`  ⚠ "${lanHost[0]}" serves on ${lanHost[1]}: no wake lock over plain http there, and others can open the deck. Run \`npm run doctor\``);
 process.exit(ok ? 0 : 1);
