@@ -17,7 +17,10 @@ const stub = (reject) => {
     value: {
       request: async () => {
         log.requests++;
-        if (reject) throw new DOMException('refused', 'NotAllowedError');
+        if (log.hold) { // the browser has not answered yet: log.grant(true) refuses, log.grant() lets it through
+          const refuse = await new Promise((r) => { log.grant = r; });
+          if (refuse) throw new DOMException('refused', 'NotAllowedError');
+        } else if (reject) throw new DOMException('refused', 'NotAllowedError');
         const l = new EventTarget();
         l.release = async () => { log.releases++; l.dispatchEvent(new Event('release')); };
         log.drop = () => l.dispatchEvent(new Event('release')); // the browser taking the lock back (tab hidden)
@@ -74,6 +77,43 @@ test('a refused lock warns once and the deck keeps working', async () => {
   assert.equal(warnings.filter((w) => w.includes('keep-awake unavailable')).length, 1);
   await page.keyboard.press('ArrowRight'); // still navigates
   await page.waitForFunction(() => location.hash === '#2.2', null, { timeout: 5000 });
+  await page.close();
+});
+
+// Regressions found in review of 0.9.0 (R-rows in docs/REGRESSIONS.md)
+const startAnother = (page) => page.evaluate(async () => {
+  const { startKeepAwake } = await import('/src/beatdeck/wakeLock.ts');
+  window.__off = startKeepAwake();
+});
+
+test('a stage started while already fullscreen takes the lock (hot reload)', async () => {
+  const { page } = await stage(false);
+  await page.keyboard.press('f');
+  await page.waitForFunction(() => window.__lock.requests === 1, null, { timeout: 5000 });
+  await startAnother(page); // no fullscreenchange follows: it must look at the page itself
+  await page.waitForFunction(() => window.__lock.requests === 2, null, { timeout: 5000 });
+  await page.close();
+});
+
+test('a lock granted after the stage stopped is released, not kept', async () => {
+  const { page } = await stage(false);
+  await page.keyboard.press('f');
+  await page.waitForFunction(() => window.__lock.requests === 1, null, { timeout: 5000 });
+  await page.evaluate(() => { window.__lock.hold = true; });
+  await startAnother(page);
+  await page.waitForFunction(() => window.__lock.requests === 2, null, { timeout: 5000 }); // asked, no answer yet
+  await page.evaluate(() => { window.__off(); window.__lock.grant(); });
+  await page.waitForFunction(() => window.__lock.releases === 1, null, { timeout: 5000 });
+  await page.close();
+});
+
+test('a tab shown again while a request is pending is retried if that request is refused', async () => {
+  const { page } = await stage(false);
+  await page.evaluate(() => { window.__lock.hold = true; });
+  await page.keyboard.press('f');
+  await page.waitForFunction(() => window.__lock.requests === 1, null, { timeout: 5000 });
+  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.__lock.grant(true); });
+  await page.waitForFunction(() => window.__lock.requests === 2, null, { timeout: 5000 });
   await page.close();
 });
 

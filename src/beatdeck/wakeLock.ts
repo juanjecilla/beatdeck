@@ -13,6 +13,7 @@ export function startKeepAwake(): () => void {
   let pending = false;
   let warned = false;
   let disposed = false;
+  let again = false; // an event arrived while a request was pending
   const warn = (why: string) => {
     if (warned) return;
     warned = true;
@@ -24,6 +25,7 @@ export function startKeepAwake(): () => void {
     s?.release().catch(() => {});
   };
   const acquire = async () => {
+    if (pending) again = true;
     if (disposed || lock || pending || !document.fullscreenElement || document.visibilityState !== 'visible') return;
     if (!('wakeLock' in navigator)) return warn('no Screen Wake Lock API (needs https or localhost)');
     pending = true;
@@ -36,6 +38,8 @@ export function startKeepAwake(): () => void {
       warn(e instanceof Error ? e.message : String(e));
     } finally {
       pending = false;
+      if (again && !lock) { again = false; void acquire(); }
+      again = false;
     }
   };
   const onFullscreen = () => { if (document.fullscreenElement) void acquire(); else release(); };
