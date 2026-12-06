@@ -48,6 +48,7 @@ Every bug fixed in beatdeck gets a row here and a test that fails without the fi
 | R39 | 0.9.0 | keep-awake: a stage restarted (hot reload) while fullscreen held no lock until the next fullscreen or visibility event | the new instance only registered listeners → it also tries to acquire on start | test `tests/browser/keep-awake.test.mjs` |
 | R40 | 0.9.0 | keep-awake: a lock granted after the stage stopped stayed held, even after leaving fullscreen | the late answer was kept → a `disposed` flag releases it | test `tests/browser/keep-awake.test.mjs` |
 | R41 | 0.9.0 | keep-awake: a tab shown again while a request was pending stayed unlocked if that request was refused | the skipped event was dropped → it is remembered and retried when the request settles | test `tests/browser/keep-awake.test.mjs` |
+| R42 | 0.9.1 | the build failed on `http://schemas.android.com/apk/…` shown in an Android code snippet; a talk patched its own engine file to get past it | the offline check allowed only w3.org namespaces → `schemas.android.com/apk/` is allowed too (any other path still fails) | test `tests/unit/check-offline.test.mjs` |
 
 ## Adding a row
 1. Write the test first and watch it fail for the reason in **Symptom**.

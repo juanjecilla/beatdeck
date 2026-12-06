@@ -15,7 +15,12 @@ if (existsSync(cfg)) for (const m of readFileSync(cfg, 'utf8').matchAll(URL_RE))
 // URLs that are data, not fetches: SVG/XML namespaces, React's error-decoder link, GSAP's licence banner
 const ALLOW = [/^https?:\/\/www\.w3\.org\//, /^https?:\/\/reactjs\.org\/docs\/error-decoder/, /^https?:\/\/react\.dev\/errors/,
   /^https?:\/\/gsap\.com(\/standard-license)?$/];
-const allowed = (u) => ALLOW.some((r) => r.test(u)) || configUrls.some((c) => u === c || u.startsWith(c));
+// Android's namespace, shown in code snippets, is data only as an `xmlns` attribute value (`xmlns:app=\"http://schemas.android.com/apk/…`);
+// the same URL anywhere else (a fetch, an href) is still a remote reference.
+const XMLNS_ONLY = [/^https?:\/\/schemas\.android\.com\/apk\//];
+const XMLNS_BEFORE = /xmlns(?::[\w.-]+)?=\\?["']$/;
+const allowed = (u, before = '') => ALLOW.some((r) => r.test(u)) || configUrls.some((c) => u === c || u.startsWith(c))
+  || (XMLNS_ONLY.some((r) => r.test(u)) && XMLNS_BEFORE.test(before));
 
 const TEXT = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest']);
 const bad = [];
@@ -32,7 +37,7 @@ const walk = (d) => readdirSync(d).forEach((f) => {
       if (!/(url\(|src=|href=)["']?$/.test(before)) continue;
       u = 'https:' + u;
     }
-    if (!/^https?:/.test(u) || allowed(u)) continue;
+    if (!/^https?:/.test(u) || allowed(u, src.slice(Math.max(0, m.index - 40), m.index))) continue;
     bad.push(`${p.slice(DIST.length + 1)}: ${u}`);
   }
 });
