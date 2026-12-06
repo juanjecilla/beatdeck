@@ -42,7 +42,7 @@ export function latestTag(lsRemote) {
 }
 
 export const ENGINE_DIRS = ['src/beatdeck', 'skills/building-a-beatdeck', 'skills/exporting-a-beatdeck'];
-export const ENGINE_FILES = ['scripts/build.mjs', 'scripts/check-offline.mjs', 'scripts/verify.mjs', 'scripts/shot.mjs', 'scripts/export.mjs', 'scripts/lib.mjs', 'scripts/upgrade.mjs', 'themes/neutral.css', 'themes/light.css'];
+export const ENGINE_FILES = ['scripts/build.mjs', 'scripts/check-offline.mjs', 'scripts/verify.mjs', 'scripts/shot.mjs', 'scripts/export.mjs', 'scripts/lib.mjs', 'scripts/present.mjs', 'scripts/doctor.mjs', 'scripts/upgrade.mjs', 'themes/neutral.css', 'themes/light.css'];
 // shared config: [path in the talk, path in the beatdeck repo]
 export const SHARED = [
   ['vite.config.ts', 'vite.config.ts'], ['tsconfig.json', 'tsconfig.json'], ['src/main.tsx', 'src/main.tsx'],
@@ -56,6 +56,7 @@ const REPO_ONLY_SCRIPT = (k) => k.includes('kernel-panic') || k.endsWith(':i18n'
 // engine scripts whose old default value is replaced by the new one (an edited script is left alone)
 const PREVIOUS_SCRIPTS = {
   build: ['tsc --noEmit -p . && vite build && node scripts/check-offline.mjs dist deck'],
+  present: ['npm run build && vite preview --host 127.0.0.1 --port 4173 --strictPort --open'],
 };
 
 /** How a repo file looks inside a talk project (the same edits `init` makes). */
@@ -127,7 +128,7 @@ async function main() {
   const edited = (f) => existsSync(join(root, f)) && known[f] !== undefined && known[f] !== sha(readFileSync(join(root, f)));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const backup = join(root, '.beatdeck-backup', stamp);
-  const log = { replaced: [], added: [], removed: [], backedUp: [], newBeside: [], pkg: [] };
+  const log = { replaced: [], added: [], removed: [], backedUp: [], newBeside: [], pkg: [], notices: [] };
   const pristine = {};
   const write = (f, buf) => { if (!dry) { mkdirSync(dirname(join(root, f)), { recursive: true }); writeFileSync(join(root, f), buf); } };
   const keep = (f) => { if (!dry) { mkdirSync(dirname(join(backup, f)), { recursive: true }); copyFileSync(join(root, f), join(backup, f)); } log.backedUp.push(f); };
@@ -181,6 +182,7 @@ async function main() {
     if (REPO_ONLY_SCRIPT(k)) continue;
     if (pkg.scripts?.[k]) {
       if (PREVIOUS_SCRIPTS[k]?.includes(pkg.scripts[k]) && pkg.scripts[k] !== v) { pkg.scripts[k] = v; log.pkg.push(`script "${k}" → ${v}`); }
+      else if (k === 'present' && pkg.scripts[k] !== v) log.notices.push(`your "present" script is customised, so it was kept and has no OS keep-awake: use \`${v}\` to get it`);
       continue;
     }
     (pkg.scripts ??= {})[k] = v;
@@ -210,6 +212,7 @@ async function main() {
   if (log.backedUp.length) console.log(`  your previous engine files are in ${relative(root, backup)}/ (${n(log.backedUp)} file(s))`);
   for (const f of log.newBeside) console.log(`  ! ${f} was edited by you: the new version is ${f}.beatdeck-new — merge it by hand`);
   for (const l of log.pkg) console.log(`  package.json: ${l}`);
+  for (const l of log.notices) console.log(`  ! ${l}`);
   if (leftovers.length) {
     console.log(clean && !dry
       ? `  removed beatdeck-repo leftovers: ${leftovers.join(', ')}`

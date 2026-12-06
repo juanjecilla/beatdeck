@@ -83,7 +83,8 @@ QR code. A new talk starts from a blank two-scene deck instead (`init --demo` ke
 | --- | --- |
 | `npm run dev` | dev server at `http://127.0.0.1:5173/#1.1` |
 | `npm run build` | typecheck + bundle + offline check → `dist/` (self-contained, any static server). A deck with `locales` builds one bundle per language → `dist/<locale>/` (`--locale es` for one). |
-| `npm run present` | build and open the production build locally |
+| `npm run present` | build and open the production build locally, keeping the machine awake while it runs (macOS `caffeinate`; Linux `systemd-inhibit`, which stops suspend but not your desktop's dimming or lock) |
+| `npm run doctor` | checks this machine is ready: Node, a browser for `verify`, the keep-awake tool. Offers to install Playwright's Chromium if no Chrome or Edge is found; installs nothing else. |
 | `npm run shot -- 3 4.2` | quick frames of a few beats (a scene, a beat, a range) from the dev server → `artifacts/shot/`, with the same text/layout audit. |
 | `npm run verify` | every beat walked forwards, walked back and reloaded from its URL, frames pixel-compared, reduced motion, QR decoded, presenter + overview, contact sheet → `artifacts/verify/`. Fails on any mismatch, console error or remote request; warns on small text and text near a stage edge (`--strict` to fail on those too). Walks every locale of a multi-language deck. Uses Chrome or Edge if installed, else Playwright's Chromium (`npx playwright-core install chromium`). |
 
@@ -117,6 +118,20 @@ npx degit juanjecilla/beatdeck/scripts .beatdeck-tmp && node .beatdeck-tmp/upgra
 → ↓ PageDown, click, Space (fullscreen) next · ← ↑ PageUp previous · 1–9 scene · Home / End ·
 F fullscreen · O overview · P presenter window · B blackout. URL flags: `?view=presenter`, `?debug=1`,
 `?capture=1` (verification), `?reduced=1` (reduced motion).
+
+## Keep-awake
+
+While the stage is fullscreen (F) the screen does not dim, lock or sleep: it holds a Screen Wake Lock until you leave
+fullscreen (F, Esc), and takes it again when the tab is visible again. `npm run present` adds the OS's own inhibitor for as
+long as the server runs. Where each falls short:
+
+- A demo in another app hides the tab, and the browser drops its lock; the `present` inhibitor still holds. Start the deck
+  with `npm run present` for talks with a live demo.
+- The Wake Lock needs `https` or `localhost`: a deck served on a LAN address over plain http has none. `doctor` and `verify` warn
+  when a `present` script serves on anything but loopback.
+- Neither beats closing the lid or a managed-device lock policy.
+- On Linux the inhibitor stops suspend; dimming and the screen lock are your desktop's own timers (turn them off in its power settings for a talk).
+- Windows has no `present` inhibitor: use PowerToys Awake. Without `caffeinate` or `systemd-inhibit`, `present` says so and goes on.
 
 ## The skill
 

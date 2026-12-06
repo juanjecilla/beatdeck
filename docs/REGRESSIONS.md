@@ -45,6 +45,9 @@ Every bug fixed in beatdeck gets a row here and a test that fails without the fi
 | R36 | 0.8.1 | a painted or bordered `[data-bd-chrome]` root (a footer bar) was not an obstacle: only its descendants were checked | the selector includes the marked root; the same paint, backdrop and border-strip rules apply | test `tests/browser/audit.test.mjs` |
 | R37 | 0.8.1 | a large chrome element with both a painted fill and a visible border was dropped as a backdrop, border included, so a frame crossing the border passed | the fill stays excluded as a backdrop; its border strips still go through `edgeRects` | test `tests/browser/audit.test.mjs` |
 | R38 | 0.8.1 | a `CodeBlock` rendered inside `[data-bd-chrome]` was reported as reaching the deck chrome (its own elements were in the obstacle list) | each obstacle keeps its source element; a frame skips only the obstacles it contains, other frames still count | test `tests/browser/audit.test.mjs` |
+| R39 | 0.9.0 | keep-awake: a stage restarted (hot reload) while fullscreen held no lock until the next fullscreen or visibility event | the new instance only registered listeners → it also tries to acquire on start | test `tests/browser/keep-awake.test.mjs` |
+| R40 | 0.9.0 | keep-awake: a lock granted after the stage stopped stayed held, even after leaving fullscreen | the late answer was kept → a `disposed` flag releases it | test `tests/browser/keep-awake.test.mjs` |
+| R41 | 0.9.0 | keep-awake: a tab shown again while a request was pending stayed unlocked if that request was refused | the skipped event was dropped → it is remembered and retried when the request settles | test `tests/browser/keep-awake.test.mjs` |
 
 ## Adding a row
 1. Write the test first and watch it fail for the reason in **Symptom**.

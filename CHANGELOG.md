@@ -2,6 +2,21 @@
 
 Talk projects update with `npm run upgrade` (see README → Updating a talk).
 
+## 0.9.0
+- **Keep-awake.** The stage holds a Screen Wake Lock while fullscreen (`src/beatdeck/wakeLock.ts`): released on F, Esc or any
+  other way out, taken again when a hidden tab becomes visible. Not in the presenter window or `?capture=1`. A refusal is one
+  `console.warn`, never a failure.
+- **`npm run present` is now `scripts/present.mjs`**: builds, serves on `127.0.0.1:4173` and wraps the server in the OS
+  inhibitor (macOS `caffeinate -di -w`, Linux `systemd-inhibit`), which also covers a live demo in another app. Prints one
+  status line; without an inhibitor it warns and goes on. `upgrade` moves the stock `present` script to it; a customised one
+  is kept, with a notice. From 0.8.1 run `npm run upgrade` twice: the first run still executes the old `upgrade.mjs`, which
+  does not copy `present.mjs` or `doctor.mjs`; the second installs them and moves `present`.
+  On Linux the inhibitor stops suspend only; dimming and the screen lock are the desktop's own timers.
+- **`npm run doctor`** (`scripts/doctor.mjs`): Node, a browser for `verify`, the keep-awake tool, a `present` script serving
+  beyond loopback. Offers `npx playwright-core install chromium` when no Chrome or Edge is found; never installs anything else.
+- `verify` warns (not fails) when a `present` script serves beyond loopback.
+- Tests: `tests/unit/keep-awake.test.mjs`, `tests/browser/keep-awake.test.mjs`.
+
 ## 0.8.1
 - Audit: `.bd-code` frames (`CodeBlock`) are checked as objects. Errors: text drawn over a frame (the frame's own text
   excluded), a frame outside the stage or reaching the deck chrome (footer ticks, title). Frames closer than

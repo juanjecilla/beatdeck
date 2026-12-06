@@ -195,3 +195,15 @@ export const failedPage = ([s, b]) => ({ s, b, shot: null, pdf: null, mode: 'vec
 
 /** One page of report.json. `printDiff` is null when the page was not compared (ambient motion, failed capture). */
 export const reportPage = (r) => ({ page: `${r.s}.${r.b}`, mode: r.mode, printDiff: r.printDiff == null ? null : +r.printDiff.toFixed(2), losses: r.losses });
+
+/**
+ * The host a `package.json` script serves on when it is not this machine alone, else null. A deck served on a LAN
+ * address over plain http has no Screen Wake Lock (a secure context is needed), and is reachable by others.
+ * Bare `--host` means every interface.
+ */
+export function nonLoopbackHost(script) {
+  const m = /--host(?:[= ]+([^\s-][^\s]*))?/.exec(script ?? '');
+  if (!m) return null;
+  const host = (m[1] ?? '0.0.0.0').replace(/^(['"])(.*)\1$/, '$2');
+  return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host) ? null : host;
+}
