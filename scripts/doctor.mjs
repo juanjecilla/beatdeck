@@ -18,10 +18,21 @@ let problems = 0;
 export function keepAwakeCheck(platform, has) {
   if (platform === 'darwin') return has('caffeinate') ? { ok: 'keep-awake: caffeinate (built into macOS)' } : { warn: 'keep-awake: caffeinate not found (it ships with macOS; is /usr/bin on your PATH?)' };
   if (platform === 'linux') {
-    return has('systemd-inhibit') ? { ok: 'keep-awake: systemd-inhibit' }
-      : { warn: 'keep-awake: systemd-inhibit not found. Install systemd (Debian/Ubuntu: `sudo apt install systemd`); the stage still holds a wake lock while fullscreen' };
+    const missing = ['systemd-inhibit', 'tail'].filter((c) => !has(c));
+    if (!missing.length) return { ok: 'keep-awake: systemd-inhibit (stops suspend; dimming and screen lock are your desktop\'s own settings)' };
+    return { warn: `keep-awake: ${missing.join(' and ')} not found. Install systemd and coreutils (Debian/Ubuntu: \`sudo apt install systemd coreutils\`); the stage still holds a wake lock while fullscreen` };
   }
   return { warn: 'keep-awake: `npm run present` cannot keep this OS awake. Use PowerToys Awake (Windows) or your power settings; the stage still holds a wake lock while fullscreen' };
+}
+
+/** Whether `version` reaches the lowest version a range names (`>=22.12.0`, `^22`, `22.x`); a range with no version passes. */
+export function nodeAtLeast(version, range) {
+  const m = /(\d+)(?:\.(\d+|x))?(?:\.(\d+|x))?/.exec(range ?? '');
+  if (!m) return true;
+  const want = [m[1], m[2], m[3]].map((n) => (n === undefined || n === 'x' ? 0 : Number(n)));
+  const have = version.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (have[i] !== want[i]) return have[i] > want[i];
+  return true;
 }
 
 async function hasBrowser() {
@@ -34,9 +45,7 @@ async function hasBrowser() {
 async function main() {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
   const need = pkg.engines?.node;
-  const major = Number(process.versions.node.split('.')[0]);
-  const min = Number(/(\d+)/.exec(need ?? '')?.[1] ?? 0);
-  if (major >= min) ok(`Node ${process.versions.node}${need ? ` (needs ${need})` : ''}`); else warn(`Node ${process.versions.node}, this deck needs ${need}`);
+  if (nodeAtLeast(process.versions.node, need)) ok(`Node ${process.versions.node}${need ? ` (needs ${need})` : ''}`); else warn(`Node ${process.versions.node}, this deck needs ${need}`);
 
   const browser = await hasBrowser();
   if (browser) ok(`browser for verify and export: ${browser}`);

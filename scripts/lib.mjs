@@ -204,6 +204,6 @@ export const reportPage = (r) => ({ page: `${r.s}.${r.b}`, mode: r.mode, printDi
 export function nonLoopbackHost(script) {
   const m = /--host(?:[= ]+([^\s-][^\s]*))?/.exec(script ?? '');
   if (!m) return null;
-  const host = m[1] ?? '0.0.0.0';
+  const host = (m[1] ?? '0.0.0.0').replace(/^(['"])(.*)\1$/, '$2');
   return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host) ? null : host;
 }

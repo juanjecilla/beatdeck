@@ -6,7 +6,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { inhibitorPlan, previewArgs } from '../../scripts/present.mjs';
-import { keepAwakeCheck } from '../../scripts/doctor.mjs';
+import { keepAwakeCheck, nodeAtLeast } from '../../scripts/doctor.mjs';
 import { nonLoopbackHost } from '../../scripts/lib.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
@@ -38,15 +38,27 @@ test('nonLoopbackHost: a LAN address or a bare --host is flagged, loopback is no
   assert.equal(nonLoopbackHost('vite preview --host 0.0.0.0'), '0.0.0.0');
   assert.equal(nonLoopbackHost('vite preview --host=192.168.1.5 --open'), '192.168.1.5');
   assert.equal(nonLoopbackHost('vite preview --host --port 4173'), '0.0.0.0');
+  assert.equal(nonLoopbackHost('vite preview --host="127.0.0.1"'), null);
+  assert.equal(nonLoopbackHost("vite preview --host '192.168.1.5'"), '192.168.1.5');
   assert.equal(nonLoopbackHost('node scripts/present.mjs'), null);
   assert.equal(nonLoopbackHost(undefined), null);
+});
+
+test('doctor: Node is compared whole, not by major', () => {
+  assert.equal(nodeAtLeast('22.11.0', '>=22.12.0'), false);
+  assert.equal(nodeAtLeast('22.12.0', '>=22.12.0'), true);
+  assert.equal(nodeAtLeast('24.1.0', '>=22.12.0'), true);
+  assert.equal(nodeAtLeast('20.19.0', '^22'), false);
+  assert.equal(nodeAtLeast('22.0.1', '22.x'), true);
+  assert.equal(nodeAtLeast('18.0.0', undefined), true);
 });
 
 test('doctor: keep-awake tool per OS', () => {
   assert.ok(keepAwakeCheck('darwin', has('caffeinate')).ok);
   assert.ok(keepAwakeCheck('darwin', has()).warn);
-  assert.ok(keepAwakeCheck('linux', has('systemd-inhibit')).ok);
-  assert.match(keepAwakeCheck('linux', has()).warn, /apt install systemd/);
+  assert.ok(keepAwakeCheck('linux', has('systemd-inhibit', 'tail')).ok);
+  assert.match(keepAwakeCheck('linux', has()).warn, /systemd-inhibit and tail not found/);
+  assert.match(keepAwakeCheck('linux', has('systemd-inhibit')).warn, /^keep-awake: tail not found/);
   assert.match(keepAwakeCheck('win32', has()).warn, /PowerToys Awake/);
 });
 

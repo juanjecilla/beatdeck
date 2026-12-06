@@ -6,7 +6,8 @@
 // script wraps the preview server in the OS's own inhibitor, which also covers a demo in another app (the tab is
 // hidden, so the browser drops its lock), a windowed rehearsal and a browser that refuses the lock.
 //   macOS    caffeinate -di -w <server pid>        (ships with the OS)
-//   Linux    systemd-inhibit --what=idle:sleep …   (when installed)
+//   Linux    systemd-inhibit --what=idle:sleep …   (when installed): keeps the machine from suspending; dimming and the
+//            screen lock are the desktop's own timers, which it does not stop
 //   Windows  no inhibitor: PowerToys Awake, or Settings → Power
 import { spawn, spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
@@ -24,8 +25,8 @@ export function inhibitorPlan(platform, pid, has) {
   }
   if (platform === 'linux') {
     return has('systemd-inhibit') && has('tail')
-      ? { cmd: 'systemd-inhibit', args: ['--what=idle:sleep', '--who=beatdeck', '--why=presenting', '--mode=block', 'tail', `--pid=${pid}`, '-f', '/dev/null'], label: 'systemd-inhibit' }
-      : { unavailable: 'systemd-inhibit not found' };
+      ? { cmd: 'systemd-inhibit', args: ['--what=idle:sleep', '--who=beatdeck', '--why=presenting', '--mode=block', 'tail', `--pid=${pid}`, '-f', '/dev/null'], label: 'systemd-inhibit (stops suspend; dimming and screen lock are your desktop\'s own settings)' }
+      : { unavailable: `${['systemd-inhibit', 'tail'].filter((c) => !has(c)).join(' and ')} not found` };
   }
   return { unavailable: `no inhibitor for ${platform}` };
 }
@@ -49,18 +50,21 @@ function main() {
   const server = spawn(process.execPath, previewArgs(mode), { stdio: 'inherit' });
   const plan = inhibitorPlan(process.platform, server.pid, onPath);
   let inhibitor = null;
+  let stopping = false;
   if ('unavailable' in plan) {
     console.warn(`keep-awake: ${plan.unavailable}; the stage still holds a wake lock while fullscreen. Run \`npm run doctor\`.`);
   } else {
     inhibitor = spawn(plan.cmd, plan.args, { stdio: 'ignore' });
-    inhibitor.on('error', (e) => console.warn(`keep-awake: ${plan.label} failed (${e.message}). Run \`npm run doctor\`.`));
+    inhibitor.on('error', (e) => console.warn(`keep-awake: ${plan.cmd} failed (${e.message}). Run \`npm run doctor\`.`));
+    // an inhibitor that dies while the server runs (logind refused it) has not protected anything
+    inhibitor.on('exit', (code, sig) => { if (!stopping) console.warn(`keep-awake: ${plan.cmd} stopped early (${sig ?? `exit ${code}`}); the machine may sleep. Run \`npm run doctor\`.`); });
     console.log(`keep-awake: ${plan.label} active (pid ${inhibitor.pid}), released when this stops`);
   }
 
-  const stop = () => { inhibitor?.kill(); server.kill(); };
+  const stop = () => { stopping = true; inhibitor?.kill(); server.kill(); };
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, stop);
   process.on('exit', () => inhibitor?.kill());
-  server.on('exit', (code) => { inhibitor?.kill(); process.exit(code ?? 0); });
+  server.on('exit', (code) => { stopping = true; inhibitor?.kill(); process.exit(code ?? 0); });
 }
 
 // real paths on both sides: argv[1] keeps a symlinked project path, import.meta.url is already resolved

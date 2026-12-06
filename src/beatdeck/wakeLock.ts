@@ -12,6 +12,7 @@ export function startKeepAwake(): () => void {
   let lock: WakeLockSentinel | null = null;
   let pending = false;
   let warned = false;
+  let disposed = false;
   const warn = (why: string) => {
     if (warned) return;
     warned = true;
@@ -23,12 +24,12 @@ export function startKeepAwake(): () => void {
     s?.release().catch(() => {});
   };
   const acquire = async () => {
-    if (lock || pending || !document.fullscreenElement || document.visibilityState !== 'visible') return;
+    if (disposed || lock || pending || !document.fullscreenElement || document.visibilityState !== 'visible') return;
     if (!('wakeLock' in navigator)) return warn('no Screen Wake Lock API (needs https or localhost)');
     pending = true;
     try {
       const s = await navigator.wakeLock.request('screen');
-      if (!document.fullscreenElement) { s.release().catch(() => {}); return; } // left fullscreen while asking
+      if (disposed || !document.fullscreenElement) { s.release().catch(() => {}); return; } // stopped or left fullscreen while asking
       lock = s;
       s.addEventListener('release', () => { if (lock === s) lock = null; });
     } catch (e) {
@@ -41,7 +42,9 @@ export function startKeepAwake(): () => void {
   const onVisible = () => { if (document.visibilityState === 'visible') void acquire(); };
   document.addEventListener('fullscreenchange', onFullscreen);
   document.addEventListener('visibilitychange', onVisible);
+  void acquire(); // already fullscreen when started (a hot reload of the stage)
   return () => {
+    disposed = true;
     document.removeEventListener('fullscreenchange', onFullscreen);
     document.removeEventListener('visibilitychange', onVisible);
     release();
