@@ -4,8 +4,9 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
 
 ## 0.9.1
 - Fix: the offline check no longer fails a build whose code snippets show an Android XML namespace
-  (`http://schemas.android.com/apk/…`, as in a manifest or an `xmlns:app` attribute). It is text on a slide, never fetched,
-  like the w3.org namespaces already allowed. Any other `schemas.android.com` path, and every other remote URL, still fails.
+  (`http://schemas.android.com/apk/…`, as in a manifest or an `xmlns:app` attribute). It is text on a slide, never fetched.
+  It passes only as an `xmlns` attribute value: the same URL in a `fetch` or an `href`, any other `schemas.android.com`
+  path and every other remote URL still fail.
   A talk that had added this line to its own `scripts/check-offline.mjs` gets the new file from `npm run upgrade`.
 - Test: `tests/unit/check-offline.test.mjs`.
 

@@ -29,6 +29,16 @@ test('a real remote reference still fails the check', () => {
   assert.match(r.stdout + r.stderr, /example\.com/);
 });
 
+test('the Android namespace is allowed as an xmlns value only: the same URL fetched or linked still fails', () => {
+  for (const js of [
+    'fetch("https://schemas.android.com/apk/res/android");',
+    'fetch("http://schemas.android.com/apk/androidx.appfunctions");',
+    'const a = `<a href="http://schemas.android.com/apk/res/android">`;',
+  ]) assert.equal(check(js).status, 1, js);
+  // escaped quotes, as in a code line inside a string
+  assert.equal(check('const l = "<X xmlns:appfn=\\"http://schemas.android.com/apk/androidx.appfunctions\\"";').status, 0);
+});
+
 test('the allowance is the android apk namespace only, not the whole domain', () => {
   const r = check('fetch("https://schemas.android.com/other/tracker.js");');
   assert.equal(r.status, 1);
