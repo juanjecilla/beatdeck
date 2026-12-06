@@ -12,8 +12,9 @@ const configUrls = [];
 const cfg = join(DECK, 'deck.config.ts');
 if (existsSync(cfg)) for (const m of readFileSync(cfg, 'utf8').matchAll(URL_RE)) if (/^https?:/.test(m[0])) configUrls.push(m[0]);
 
-// URLs that are data, not fetches: SVG/XML namespaces, React's error-decoder link, GSAP's licence banner
-const ALLOW = [/^https?:\/\/www\.w3\.org\//, /^https?:\/\/reactjs\.org\/docs\/error-decoder/, /^https?:\/\/react\.dev\/errors/,
+// URLs that are data, not fetches: SVG/XML namespaces (w3.org, Android's `schemas.android.com/apk/` shown in code
+// snippets), React's error-decoder link, GSAP's licence banner
+const ALLOW = [/^https?:\/\/www\.w3\.org\//, /^https?:\/\/schemas\.android\.com\/apk\//, /^https?:\/\/reactjs\.org\/docs\/error-decoder/, /^https?:\/\/react\.dev\/errors/,
   /^https?:\/\/gsap\.com(\/standard-license)?$/];
 const allowed = (u) => ALLOW.some((r) => r.test(u)) || configUrls.some((c) => u === c || u.startsWith(c));
 
