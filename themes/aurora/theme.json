@@ -1,0 +1,41 @@
+{
+  "name": "aurora",
+  "title": "Aurora",
+  "summary": "Frosted glass panels floating over soft aurora glows in teal, violet and blue; Outfit, no gradient text. A deep night, or a pale pastel day.",
+  "packages": [
+    "@fontsource-variable/outfit"
+  ],
+  "fonts": [
+    "700 100px \"Outfit Variable\"",
+    "400 32px \"Outfit Variable\"",
+    "500 32px \"JetBrains Mono Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["night", "day"],
+      "default": "night"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "violet",
+    "07": "teal"
+  },
+  "contrast": {
+    "pairs": [
+      ["ink", "peak-teal"],
+      ["ink-3", "peak-teal"],
+      ["accent", "peak-teal"],
+      ["ink", "peak-violet"],
+      ["ink-3", "peak-violet"],
+      ["accent", "peak-violet"],
+      ["ink", "peak-blue"],
+      ["ink-3", "peak-blue"],
+      ["accent", "peak-blue"],
+      ["hl-ink", "hl"]
+    ]
+  }
+}
