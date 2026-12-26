@@ -639,7 +639,11 @@ function checkThemeFiles(name, themesDir, repo) {
 function engineSheets(themesDir) {
   const out = { blocks: [], errors: [], structural: false };
   for (const [order, file, path] of [[0, 'neutral.css', join(themesDir, 'neutral.css')], [1, 'kit.css', join(themesDir, 'kit/kit.css')]]) {
-    if (order === 1 && !existsSync(path)) continue;
+    if (!existsSync(path)) {
+      // a talk made before the kit has no kit.css and needs none; without neutral.css there is no base to read
+      if (order === 0) { out.errors.push(`${file}: not found in ${themesDir} (run theme:check from the root of a beatdeck project, or give --themes-dir)`); out.structural = true; }
+      continue;
+    }
     const css = readFileSync(path, 'utf8');
     const written = cssProblems(file, css);
     out.errors.push(...written.errors);
@@ -705,4 +709,10 @@ function main(argv) {
 function isEntrypoint() {
   try { return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
 }
-if (isEntrypoint()) process.exit(main(process.argv.slice(2)));
+if (isEntrypoint()) {
+  try { process.exitCode = main(process.argv.slice(2)); } catch (e) {
+    if (e?.code !== 'ENOENT' && e?.code !== 'ENOTDIR') throw e; // a path the user gave is not there: say which, no stack trace
+    console.error(`theme-check: ${e.path ?? e.message} not found`);
+    process.exitCode = 2;
+  }
+}

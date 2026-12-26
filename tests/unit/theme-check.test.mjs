@@ -494,6 +494,29 @@ const good = () => {
 };
 const lint = (over = {}) => contractLint({ dir: 'x', ...good(), ...over });
 
+test('theme:check run outside a project, or on a file that is not there, says what is missing instead of throwing a stack trace (R65)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bd-lost-'));
+  try {
+    writeFileSync(join(dir, 'x.css'), ':root { --ink: #111111; }');
+    const run = (...a) => spawnSync(process.execPath, [join(repo, 'scripts/theme-check.mjs'), ...a], { cwd: dir, encoding: 'utf8' });
+    // no themes/neutral.css: the cascade has no base to read, so the audit stops with a named error (status 1)
+    const bare = run('x.css');
+    assert.equal(bare.status, 1, bare.stdout + bare.stderr);
+    assert.match(bare.stdout, /neutral\.css: not found/);
+    assert.match(bare.stdout, /beatdeck project/);
+    assert.doesNotMatch(bare.stderr, /\n\s+at /, 'no stack trace');
+    // a file or a themes folder that does not exist is a usage error (status 2)
+    const nope = run('nope.css');
+    assert.equal(nope.status, 2, nope.stdout + nope.stderr);
+    assert.match(nope.stderr, /nope\.css/);
+    assert.doesNotMatch(nope.stderr, /\n\s+at /, 'no stack trace');
+    const all = run('all', '--themes-dir', join(dir, 'missing'));
+    assert.equal(all.status, 2, all.stdout + all.stderr);
+    assert.match(all.stderr, /missing/);
+    assert.doesNotMatch(all.stderr, /\n\s+at /, 'no stack trace');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('contrastAudit: a colour a browser rejects is an error that names the token, not a colour read leniently (R64)', () => {
   for (const ink of ['rgb(1,2/3)', 'rgb(0/**/0,0)', 'rgb(1 2 3 0.5)', 'rgb(5., 5, 5)', 'rgb(0%, 0, 0)']) {
     const a = contrastAudit(rootBlocks(css(tokens({ ink }))), { variants: {} });
