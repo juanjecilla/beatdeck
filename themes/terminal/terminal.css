@@ -1,0 +1,142 @@
+/*
+ * beatdeck · Terminal theme.
+ *
+ * A CRT monitor: a near-black screen, phosphor text (green, or amber), scanlines and a vignette, VT323 pixel capitals for
+ * statements, monospace for everything else, brackets round chips, dashed rules and inverse video for emphasis. Variants:
+ * green and amber (both dark). One tone: paper, a tractor-feed printout (off-white, dark-green ink) that works with both.
+ *
+ * Fonts: VT323 (SIL OFL), JetBrains Mono (already in beatdeck). npm: @fontsource/vt323.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- terminal` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource/vt323/latin-400.css';
+
+:root {
+  --font-sans: 'JetBrains Mono Variable', ui-monospace, monospace;   /* everything is monospace */
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-display: 'VT323', 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): square, one-pixel outlines, no shadow */
+  --radius: 0px;
+  --radius-pill: 0px;
+  --border: 1px;
+  --rule-weight: 3px;
+  --frame: var(--hair-strong);
+  --shadow: none;
+
+  /* green phosphor (the default) */
+  --bg: #050805;
+  --surface: #0b130c;
+  --ink: #33ff66;
+  --ink-2: #1fb843;
+  --ink-3: #17952f;
+  --hair: rgba(51, 255, 102, 0.22);
+  --hair-strong: rgba(51, 255, 102, 0.55);
+  --accent: #d4ffe0;
+  --accent-strong: #ffffff;
+  --hl: #33ff66;        /* inverse video: a block of phosphor that carries --hl-ink */
+  --hl-ink: #031006;
+  --glow: rgba(51, 255, 102, 0.55);   /* the bloom round text (decoration) */
+  --scan: rgba(0, 0, 0, 0.3);         /* scanlines (decoration) */
+  --vignette: rgba(0, 0, 0, 0.6);     /* the dark corners of the tube (decoration) */
+
+  --ok: #5dffb0;
+  --warning: #ffd24a;
+  --fault: #ff6b6b;
+  --op-accent: #33ff66;
+  --op-accent-strong: #0b6e2c;
+
+  /* code (CodeBlock): the same screen, a phosphor keyword */
+  --code-bg: #030603; --code-plain: #c8ffd6; --code-kw: #33ff66; --code-str: #ffd24a; --code-num: #ff9a6b;
+  --code-com: #5fa874; --code-doc: #7fc494; --code-dtag: #5dffb0; --code-ann: #ffb066; --code-fn: #7fd8ff;
+  --code-type: #c8a8ff; --code-prop: #ff9ad0; --code-tag: #ff9a6b; --code-attr: #ffe08a; --code-flag: #7fd8ff; --code-var: #ff9ad0; --code-err: #ff7b7b;
+}
+
+/* ── amber phosphor ───────────────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-variant='amber'] {
+  --bg: #0a0600;
+  --surface: #150e03;
+  --ink: #ffb000;
+  --ink-2: #d98f00;
+  --ink-3: #b27300;
+  --hair: rgba(255, 176, 0, 0.22);
+  --hair-strong: rgba(255, 176, 0, 0.55);
+  --accent: #ffe6a8;
+  --accent-strong: #ffffff;
+  --hl: #ffb000;
+  --hl-ink: #150c00;
+  --glow: rgba(255, 176, 0, 0.55);
+  --op-accent: #ffb000;
+  --op-accent-strong: #9a4f10;
+
+  --code-bg: #060400; --code-plain: #ffe3b0; --code-kw: #ffb000; --code-str: #9fe8a8; --code-com: #a07a30; --code-doc: #c4a05a;
+}
+
+/* ── paper: a tractor-feed printout. Off-white, dark-green ink; the highlighter keeps the variant's phosphor ──────── */
+:root[data-tone='paper'] {
+  --bg: #e8e5d6;
+  --surface: #f6f3e6;
+  --ink: #0f1f12;
+  --ink-2: #2e402f;
+  --ink-3: #4b5d4b;
+  --hair: rgba(15, 31, 18, 0.2);
+  --hair-strong: rgba(15, 31, 18, 0.5);
+  --accent: #0b6e2c;
+  --accent-strong: #08541f;
+  --glow: transparent;
+  --scan: rgba(15, 31, 18, 0.05);
+  --vignette: transparent;
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+}
+
+/* the amber paper is a warm printout: brown ink and an amber-brown accent, not the green one */
+:root[data-variant='amber'][data-tone='paper'] {
+  --ink: #1f1500;
+  --ink-2: #46340f;
+  --ink-3: #5e4a1f;
+  --hair: rgba(31, 21, 0, 0.2);
+  --hair-strong: rgba(31, 21, 0, 0.5);
+  --accent: #8a4b00;
+  --accent-strong: #6b3a00;
+}
+
+/* ── the stage: scanlines and the dark corners of a tube, drawn behind the content ────────────────────────────────── */
+.stage {
+  background-image:
+    repeating-linear-gradient(0deg, var(--scan) 0 2px, transparent 2px 4px),
+    radial-gradient(ellipse at center, transparent 55%, var(--vignette) 100%);
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; line-height: 0.9; white-space: nowrap; text-shadow: 0 0 14px var(--glow); }
+.t-editorial { font-family: var(--font-sans); font-weight: 500; letter-spacing: -0.02em; line-height: 1.22; text-shadow: 0 0 8px var(--glow); }
+.t-numeral { font-family: var(--font-display); font-weight: 400; letter-spacing: 0; line-height: 0.9; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px var(--glow); }
+.t-meta { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-mono); font-size: 24px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.t-eyebrow::before { content: '> '; }
+
+/* a cursor you can put after a line: <span className="caret" /> (it blinks; the engine stops it in capture mode) */
+.caret { display: inline-block; width: 0.55em; height: 0.95em; margin-left: 0.12em; vertical-align: -0.1em; background: var(--ink); animation: caret-blink 1.1s steps(1) infinite; }
+@keyframes caret-blink { 50% { opacity: 0; } }
+.capture .caret, .reduced-motion .caret { animation: none; }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a chip is a word in brackets; the one that is on is inverse video */
+.chip { border: 0; padding: 4px 6px; color: var(--ink); }
+.chip::before { content: '[ '; white-space: pre; }
+.chip::after { content: ' ]'; white-space: pre; }
+.chip.on { color: var(--hl-ink); background: var(--hl); }
+/* a rule is a dashed line */
+.rule { height: 0; background: none; border-top: var(--rule-weight) dashed var(--ink); }
+.rule.accent { border-top-color: var(--accent); }
+
+/* emphasis: inverse video */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.14em; margin: 0 -0.04em; }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); the bloom of the tube goes in box-shadow */
+.bd-code { box-shadow: 0 0 22px var(--glow); }

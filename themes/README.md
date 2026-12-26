@@ -25,6 +25,7 @@ npm run init -- --title "My talk" --author "Your Name" --lang en --theme swiss
 | ![bauhaus](../docs/media/themes/bauhaus-thumb.png) | [**bauhaus**](bauhaus/) | Geometric and primary: Jost, cream ground, red, yellow and blue, square panels with a coloured bar, circle chips, a three-colour strip. Best for design, structure and teaching. | day · night | both | Jost |
 | ![riso](../docs/media/themes/riso-thumb.png) | [**riso**](riso/) | A risograph print: paper, fluorescent pink and deep blue, a headline printed out of register, pink block shadows, a halftone edge. Best for zines, community and creative talks. | day · night | both | Bricolage Grotesque |
 | ![gazette](../docs/media/themes/gazette-thumb.png) | [**gazette**](gazette/) | A newspaper front page: newsprint, Playfair Display headlines, a text serif, double rules, a masthead rule, one oxblood red; a breaking-news banner tone. Best for media, history and argument-led talks. | day · night | both | Playfair Display, Source Serif 4 |
+| ![terminal](../docs/media/themes/terminal-thumb.png) | [**terminal**](terminal/) | A CRT: phosphor text on a near-black screen, scanlines, VT323 capitals, bracketed chips, inverse video; a paper tone for bright breaks. Best for shell, infrastructure, security and retro talks. | green · amber | dark | VT323, JetBrains Mono |
 
 **Room** is what the theme was checked for: `bright` (a lit room, a projector), `dark` (a dark room, a stream) or `both` (a variant for each, key **T**).
 
