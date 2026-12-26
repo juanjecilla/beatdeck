@@ -1,5 +1,5 @@
 import { Scene, useScene } from 'beatdeck';
-import { BigTitle } from '../poster';
+import { BigTitle } from '../../../themes/poster/components';
 
 function Section_() {
   const { here } = useScene();

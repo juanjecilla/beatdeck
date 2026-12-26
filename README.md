@@ -167,6 +167,10 @@ dark/light theme, is declared as a variant in `defineDeck`; `--variant=all` expo
 hairlines. `themes/light.css` is for bright rooms. To brand a deck, copy the theme and change the tokens. Fonts
 must be local (`@fontsource*` packages or `.woff2` files).
 
+A **theme** is a whole art direction: `themes/<name>/` holds its CSS, fonts and a README, and the parts every theme shares
+live in `themes/kit/`. `themes/poster/` is the first one (full-bleed colour per scene, serif, cream sheets; demo in
+`examples/poster/`). `npm run theme:check -- <name>` lints a theme and checks WCAG AA contrast in every variant and tone.
+
 ## Several languages
 
 One deck, one build per language: `locales` in `deck.config.ts`, a typed string table per locale in `deck/i18n/`, one

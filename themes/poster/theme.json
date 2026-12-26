@@ -1,0 +1,44 @@
+{
+  "name": "poster",
+  "title": "Poster",
+  "summary": "A series of posters: a full-bleed colour per scene, a high-contrast serif, cream sheets with a hard shadow, a giant outlined scene number.",
+  "packages": [
+    "@fontsource-variable/fraunces"
+  ],
+  "fonts": [
+    "400 100px \"Inter Variable\"",
+    "600 100px \"Inter Variable\"",
+    "800 100px \"Fraunces Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": [
+        "day",
+        "night"
+      ],
+      "default": "day"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": true,
+  "contrast": {
+    "surface": false,
+    "pairs": [
+      [
+        "sheet-ink",
+        "sheet"
+      ],
+      [
+        "sheet-dim",
+        "sheet"
+      ],
+      [
+        "sheet-accent",
+        "sheet"
+      ]
+    ]
+  }
+}

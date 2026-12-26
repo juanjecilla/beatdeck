@@ -1,9 +1,8 @@
 import { defineDeck } from 'beatdeck';
-import '../themes/neutral.css';
-import '../themes/poster.css';
-import { LiveRegion, SrNav, StagePicture, ThemeToggle } from './a11y-kit';
+import { darkVariant, fonts, variants } from '../../themes/poster';
+import { LiveRegion, SrNav, StagePicture, ToneTheme, VariantToggle } from '../../themes/kit';
+import { Numeral } from '../../themes/poster/components';
 import { config } from './deck.config';
-import { Numeral, ToneTheme } from './poster';
 import { SCENES } from './scenes';
 import { Open } from './scenes/01-Open';
 import { Section } from './scenes/02-Section';
@@ -18,7 +17,7 @@ import { TONES } from './tones';
 function Stage() {
   return (
     <>
-      <ThemeToggle />
+      <VariantToggle variant={variants.look} dark={darkVariant} />
       <ToneTheme tones={TONES} />
       <LiveRegion summaries={SR} />
       <SrNav />
@@ -41,6 +40,7 @@ export default defineDeck({
   lang: 'en',
   scenes: SCENES,
   Stage,
-  fonts: ['400 100px "Inter Variable"', '600 100px "Inter Variable"', '800 100px "Fraunces Variable"', '400 32px "JetBrains Mono Variable"'],
+  fonts,
+  variants,
   qrUrl: config.qrUrl,
 });

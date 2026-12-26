@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
-import { Reveal, Terminal, deck, usePos, type TermLine } from 'beatdeck';
+import { Reveal, Terminal, usePos, type TermLine } from 'beatdeck';
+
+// The tone mechanism is the kit's (themes/kit): the tones themselves are this theme's, see poster.css.
+export { ToneTheme } from '../kit';
 
 /** A cream sheet with a hard shadow: where code, tool output and screenshots live, whatever the tone. */
 export function Sheet({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
@@ -44,7 +46,7 @@ export function BigTitle({ on, out, title, line, x = 150, y = 300 }: {
       </Reveal>
       {line && (
         <Reveal on={on} out={out} x={x + 8} y={y + 350} delay={200}>
-          <div style={{ width: 220, height: 14, background: 'var(--ink)', marginBottom: 36 }} />
+          <div className="rule" style={{ marginBottom: 36 }} />
           <div className="t-editorial" style={{ fontSize: 66, maxWidth: 1300 }}>{line}</div>
         </Reveal>
       )}
@@ -56,7 +58,7 @@ export function BigTitle({ on, out, title, line, x = 150, y = 300 }: {
 export function Stamp({ on, out, text, x = 150, y = 92 }: { on: boolean; out?: boolean; text: string; x?: number; y?: number }) {
   return (
     <Reveal on={on} out={out} x={x} y={y}>
-      <span className="t-eyebrow" style={{ border: '3px solid var(--ink)', borderRadius: 999, padding: '8px 24px', display: 'inline-block' }}>{text}</span>
+      <span className="chip t-eyebrow" style={{ padding: '8px 24px' }}>{text}</span>
     </Reveal>
   );
 }
@@ -70,22 +72,6 @@ export function Say({ on, out, text, x = 150, y = 190, size = 84, color }: {
       <div className="t-statement" style={{ fontSize: size, lineHeight: 1.05, color }}>{text}</div>
     </Reveal>
   );
-}
-
-/**
- * Gives every scene its tone: sets <html data-tone="…"> from the scene's id.
- * `tones` maps scene ids ('01', '02'…) to tone names in themes/poster.css (paper, night, sun, amber, coral, stone,
- * violet, teal, blue). Scenes that are not listed keep the default (paper).
- * Put <ToneTheme /> anywhere in `Stage`.
- */
-export function ToneTheme({ tones }: { tones: Record<string, string> }) {
-  const { s } = usePos();
-  const id = deck.scenes[s]?.id;
-  const tone = (id && tones[id]) || 'paper';
-  useEffect(() => {
-    document.documentElement.dataset.tone = tone;
-  }, [tone]);
-  return null;
 }
 
 /** The giant outlined scene number behind the content. Decoration: render it inside <StagePicture> so it is hidden from assistive tech. */

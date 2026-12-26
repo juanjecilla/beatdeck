@@ -3,7 +3,21 @@
 Talk projects update with `npm run upgrade` (see README → Updating a talk).
 
 ## Unreleased
-- **Poster theme** (`themes/poster/`, optional, not part of the engine files `upgrade` replaces): a full-bleed colour per scene, Fraunces serif, cream sheets for code and screenshots, a giant outlined scene number, a night edition. Ships `poster.css`, `Sheet`/`Mono`/`Shot`/`BigTitle`/`Stamp`/`Say`/`ToneTheme`/`Numeral`, a theme-independent accessibility kit (`ThemeToggle`, `StagePicture`, `LiveRegion`, `SrNav`), `tools/contrast.mjs` (WCAG AA over every tone and both editions), a six-scene example and `install.sh`. Not yet checked with `CodeBlock` (its `--code-*` colours are not set by the theme).
+- **Themes** (`themes/`): a theme is a deck's art direction: one CSS file, its fonts and a `theme.json`, imported as a module
+  (`import { fonts, variants } from '../themes/poster'`). The first one is **poster**: a full-bleed colour per scene (a *tone*),
+  Fraunces serif, cream sheets with a hard shadow for code, terminal and screenshots, a giant outlined scene number, and a night
+  *variant* (key T). Demo deck: `examples/poster/` (`npm run dev -- --mode poster`).
+- **Theme kit** (`themes/kit/`), shared by every theme: the furniture classes `.panel .chip .rule .mark`, a code frame that
+  re-scopes the tokens so `CodeBlock` reads on a light or a dark theme, and the accessibility parts `VariantToggle` (key T,
+  remembered per browser), `ToneTheme`, `StagePicture`, `LiveRegion` and `SrNav` (Space on a focused Previous/Next now presses
+  that button instead of advancing the stage).
+- **`npm run theme:check -- <name|all>`** (`scripts/theme-check.mjs`, replaced by `npm run upgrade`): lints a theme's contract
+  (every base and `--code-*` token, the five type roles, the variants it declares, `index.ts`, README) and checks WCAG AA contrast
+  (4.5:1) of every text token for every variant × tone, `CodeBlock` colours on `--code-bg` and the operator-UI accent. Tests:
+  `tests/unit/theme-check.test.mjs`.
+- Vocabulary: **Theme** (art direction), **Variant** (a look switched live inside a theme: day/night) and **Tone** (the ground
+  colour of one scene). The poster's old "edition" (`data-theme='dark'`, key `beatdeck-edition`) is now `data-variant='night'`
+  and `beatdeck:data-variant`.
 
 ## 0.9.1
 - Fix: the offline check no longer fails a build whose code snippets show an Android XML namespace
