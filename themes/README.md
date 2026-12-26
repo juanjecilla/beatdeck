@@ -18,6 +18,7 @@ npm run init -- --title "My talk" --author "Your Name" --lang en --theme swiss
 | ![swiss](../docs/media/themes/swiss-thumb.png) | [**swiss**](swiss/) | International Typographic Style: white, one red, Inter 800, flush left, hard rules instead of cards. Best for a talk that argues. | day · night | both | Inter |
 | ![editorial](../docs/media/themes/editorial-thumb.png) | [**editorial**](editorial/) | A long-read magazine: grotesque headline with one word in light italic serif, warm ink, one coral accent, a full-coral section opener. Best for a talk told in sentences. | night · paper | both | Space Grotesk, Fraunces |
 | ![house](../docs/media/themes/house-thumb.png) | [**house**](house/) | A developer-docs page: faint grid, soft 14 px cards, mono labels, one signal green as a highlighter and a blinking caret. Best for talks about tools and code. | day · night | both | Space Grotesk |
+| ![western](../docs/media/themes/western-thumb.png) | [**western**](western/) | A wanted poster: sand paper, dark brown ink, burnt ochre, Rye titles, a double frame; a dark intertitle tone. Best for a story with humour, on a stream. | none (night tone) | bright | Rye, Inter |
 
 **Room** is what the theme was checked for: `bright` (a lit room, a projector), `dark` (a dark room, a stream) or `both` (a variant for each, key **T**).
 
