@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -77,6 +78,19 @@ test('rootConds / unsupportedRootRules: a :root rule the checker cannot place is
     @media (prefers-color-scheme: dark) { :root { --a: #222 } } @font-face { font-family: X; src: url(x.woff2) }`;
   assert.deepEqual(unsupportedRootRules(sheet), [':root[data-x]', ':root.dark', ':root:not([data-y])', '@media (prefers-color-scheme: dark) { :root }']);
   assert.equal(rootBlocks(sheet).length, 1); // only the plain :root
+});
+
+test('rootConds: a repeated attribute cannot be placed (the browser counts each one in the specificity, and two values never match)', () => {
+  for (const odd of [':root[data-tone=x][data-tone=x]', ":root[data-tone='x'][data-tone='y']", ':root[data-variant=night][data-tone=sun][data-variant=night]']) assert.equal(rootConds(odd), null, odd);
+  assert.deepEqual(rootConds(':root[data-variant=night][data-tone=sun]'), { 'data-variant': 'night', 'data-tone': 'sun' }); // different attributes are fine
+  // the case that fooled the checker: the first rule is more specific, so the browser keeps its colour and not the later rule's
+  const sheet = ':root[data-tone=x][data-tone=x] { --ink: #cccccc !important; } :root[data-tone=x] { --ink: #111111 !important; }';
+  assert.deepEqual(unsupportedRootRules(sheet), [':root[data-tone=x][data-tone=x]']);
+  assert.deepEqual(rootBlocks(sheet).map((b) => b.conds), [{ 'data-tone': 'x' }]);
+  assert.deepEqual(unsupportedRootRules(sheet.replaceAll(' !important', '')), [':root[data-tone=x][data-tone=x]']); // it never depended on !important
+  // so a theme that does it fails the contract, instead of passing on the wrong colour
+  const e = lint({ css: good().css + ' ' + sheet }).errors;
+  assert.ok(e.some((m) => m.includes(':root[data-tone=x][data-tone=x]') && m.includes('cannot place')), e.join('\n'));
 });
 
 test('cascade: more conditions win over source order, then later wins', () => {
@@ -308,7 +322,7 @@ test('cli: checks a theme folder, prints ✓/✕ and exits 0/1; --json is parsea
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('cli: runs when it is started through a symlink, so a failing theme cannot pass in silence; importing it runs nothing', () => {
+test('cli: runs when it is started through a symlink, so a failing theme cannot pass in silence', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bd-themecheck-'));
   try {
     mkdirSync(join(dir, 'themes/kit'), { recursive: true });
@@ -331,11 +345,24 @@ test('cli: runs when it is started through a symlink, so a failing theme cannot 
     const bad = run('demo');
     assert.equal(bad.status, 1, 'a failing theme exited 0 through the link: ' + bad.stdout + bad.stderr);
     assert.match(bad.stdout, /✕ demo/);
-    // the guard still keeps an import inert: another script that imports the checker must not run it
-    writeFileSync(join(dir, 'importer.mjs'), `import ${JSON.stringify(join(repo, 'scripts/theme-check.mjs'))}; console.log('inert');`);
-    const imported = spawnSync(process.execPath, [join(dir, 'importer.mjs')], { cwd: dir, encoding: 'utf8' });
-    assert.equal(imported.status, 0, imported.stdout + imported.stderr);
-    assert.equal(imported.stdout.trim(), 'inert');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('importing the checker runs nothing: from a script, from stdin (argv[1] is "-"), and through a path that needs URL-encoding', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bd-themecheck-'));
+  try {
+    symlinkSync(join(repo, 'scripts'), join(dir, 'a #b%c')); // Node resolves the link, so the checker loads from its real path
+    for (const checker of [join(repo, 'scripts/theme-check.mjs'), join(dir, 'a #b%c/theme-check.mjs')]) {
+      const url = pathToFileURL(checker).href;
+      writeFileSync(join(dir, 'importer.mjs'), `import ${JSON.stringify(url)}; console.log('inert');`);
+      const script = spawnSync(process.execPath, [join(dir, 'importer.mjs')], { cwd: dir, encoding: 'utf8' });
+      assert.equal(script.status, 0, script.stdout + script.stderr);
+      assert.equal(script.stdout.trim(), 'inert');
+      // `node --input-type=module -` has no script file: process.argv[1] is "-", which is not a path that exists
+      const stdin = spawnSync(process.execPath, ['--input-type=module', '-'], { cwd: dir, input: `await import(${JSON.stringify(url)}); console.log('inert');`, encoding: 'utf8' });
+      assert.equal(stdin.status, 0, stdin.stdout + stdin.stderr);
+      assert.equal(stdin.stdout.trim(), 'inert');
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

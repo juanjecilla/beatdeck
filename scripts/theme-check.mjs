@@ -28,7 +28,7 @@
 // Colours must be hex or rgb()/rgba() (or var(--other), fallbacks included): a token the checker cannot read is an error.
 // `bg` must be opaque. A translucent --surface, or a background in `contrast.pairs`, is read as sitting on `bg` (panels do).
 // Only top-level `:root` rules are read. `:root[data-x='y']` (quotes optional) is a condition; any other `:root` rule that sets
-// custom properties (`:root.dark`, `:root[data-x]`, one inside @media) cannot be placed, so it is an error, never ignored.
+// custom properties (`:root.dark`, `:root[data-x]`, a repeated attribute, one inside @media) cannot be placed, so it is an error, never ignored.
 // `!important` on a token is honoured the way the browser does: it beats every normal declaration of that token, whatever its
 // specificity or place, and among important ones specificity and then source order decide.
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
@@ -91,7 +91,9 @@ const ROOT = /^:root(?![\w-])/;
 /**
  * The attribute conditions of a `:root` selector: `:root[data-x='y']` → { 'data-x': 'y' } (quotes optional, several allowed).
  * null when the selector starts with :root but is something the checker cannot evaluate (`:root.dark`, `:root[data-x]`,
- * `:root[data-x~=y]`, `:root:not(…)`); undefined when it is not about :root at all.
+ * `:root[data-x~=y]`, `:root:not(…)`, a repeated attribute); undefined when it is not about :root at all.
+ * A repeated attribute (`[data-x=y][data-x=y]`) is not placed: the browser counts each one in the specificity, which this
+ * map of attribute → value cannot keep, and `[data-x=y][data-x=z]` matches nothing.
  */
 export function rootConds(selector) {
   if (!ROOT.test(selector)) return undefined;
@@ -100,7 +102,7 @@ export function rootConds(selector) {
   const conds = {};
   while (attr.lastIndex < rest.length) {
     const m = attr.exec(rest);
-    if (!m) return null;
+    if (!m || Object.hasOwn(conds, m[1])) return null;
     conds[m[1]] = m[2] ?? m[3] ?? m[4];
   }
   return conds;
@@ -296,7 +298,7 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
     if (!pairsOk || !decorativeOk) auditable = false;
   }
 
-  for (const sel of unsupportedRootRules(css)) errors.push(`${name}.css: \`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] at the top level`);
+  for (const sel of unsupportedRootRules(css)) errors.push(`${name}.css: \`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] (each attribute once) at the top level`);
   const blocks = rootBlocks(css);
   const base = new Set(blocks.filter((b) => !Object.keys(b.conds).length).flatMap((b) => Object.keys(b.decls)));
   for (const k of [...BASE_TOKENS, ...CODE_TOKENS]) need(base.has(k), `${name}.css: --${k} is not declared in a plain :root rule (a theme sets every base and code token itself)`);
@@ -363,7 +365,7 @@ function checkCssFile(file, themesDir) {
     ...rootBlocks(css, 2),
   ];
   const a = contrastAudit(blocks, { variants });
-  const unplaced = unsupportedRootRules(css).map((sel) => `\`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] at the top level`);
+  const unplaced = unsupportedRootRules(css).map((sel) => `\`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] (each attribute once) at the top level`);
   return { name: basename(file), errors: [...unplaced, ...a.failures.map((f) => `contrast ${f}`)], warnings: [], notes: a.notes, checked: a.checked, looks: a.looks, tones: a.tones };
 }
 
@@ -397,5 +399,12 @@ function main(argv) {
   return bad ? 1 : 0;
 }
 
-// real paths on both sides: argv[1] keeps a symlinked project path, import.meta.url is already resolved (as in upgrade.mjs)
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));
+/**
+ * Is this file the script node was started with? Real paths on both sides: argv[1] keeps a symlinked project path while
+ * import.meta.url is already resolved (as in upgrade.mjs). An argv[1] that is not a file ("-" when a module is piped in on
+ * stdin) is not this script, so an import stays inert instead of throwing.
+ */
+function isEntrypoint() {
+  try { return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+}
+if (isEntrypoint()) process.exit(main(process.argv.slice(2)));
