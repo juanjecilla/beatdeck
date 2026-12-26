@@ -1,0 +1,154 @@
+/*
+ * beatdeck · Gothic theme.
+ *
+ * An illuminated manuscript. The stage is parchment with aged, darker edges and a double gold frame; lettering is blackletter
+ * (UnifrakturCook); the text is EB Garamond, in italic for sentences; emphasis is rubric red, as a scribe marked the opening
+ * of a chapter; numerals are red with a gold shadow, like an illuminated initial; the rule is a red line over a gold one.
+ * Variants: parchment (the default) and vigil (candle-lit night: dark brown ground, warm ink, gold). Tones: rubric (a red
+ * vellum ground) and lapis (a blue one): one scene's own ground, dark in both variants.
+ *
+ * The aged edge is a vignette (--burn) that darkens the ground toward the corners; text near a corner sits on it, so
+ * theme.json checks ink, ink-3 and the accent on --burnt, the opaque colour the vignette reaches at its strongest.
+ *
+ * Fonts: UnifrakturCook (SIL OFL), EB Garamond (SIL OFL), JetBrains Mono (already in beatdeck).
+ * npm: @fontsource/unifrakturcook, @fontsource-variable/eb-garamond.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- gothic` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource/unifrakturcook';
+@import '@fontsource-variable/eb-garamond';
+@import '@fontsource-variable/eb-garamond/wght-italic.css';
+
+:root {
+  --font-sans: 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-display: 'UnifrakturCook', 'Old English Text MT', serif;
+
+  /* shape (themes/kit/kit.css): nearly square, a gold line, an inner hairline (see .panel) */
+  --radius: 2px;
+  --radius-pill: 2px;
+  --border: 2px;
+  --rule-weight: 10px;
+  --frame: var(--gold);
+  --shadow: none;
+
+  /* parchment: aged vellum, iron-gall ink, rubric red, gold leaf */
+  --bg: #f1e5c4;
+  --surface: #f8efd6;
+  --ink: #2a1b10;
+  --ink-2: #4a3622;
+  --ink-3: #5e4930;
+  --hair: rgba(42, 27, 16, 0.2);
+  --hair-strong: rgba(42, 27, 16, 0.55);
+  --accent: #8c1c13;       /* rubric */
+  --accent-strong: #6e140d;
+  --hl: #e3bf63;           /* gold leaf behind the words: .mark, .chip.on */
+  --hl-ink: #2a1b10;
+  --gold: #b8892b;         /* the leaf: frame, rule, numeral shadow (decoration) */
+  --burn: rgba(120, 70, 20, 0.2);    /* the aged edge (decoration) */
+  --burnt: #d9c5a1;                  /* the strongest the edge gets, opaque: what theme.json checks text against */
+
+  --ok: #0a5230;
+  --warning: #6b4600;
+  --fault: #8e1a10;
+  --op-accent: #e3bf63;
+  --op-accent-strong: #6e140d;
+
+  /* code (CodeBlock): dark brown ink-well, scribe colours */
+  --code-bg: #1d140d; --code-plain: #f0e2c0; --code-kw: #f08f7e; --code-str: #a8dcb0; --code-num: #e8c46a;
+  --code-com: #a8977a; --code-doc: #c5b48f; --code-dtag: #8fd6d0; --code-ann: #e8c46a; --code-fn: #9fc4ff;
+  --code-type: #d9b4f0; --code-prop: #f2b0c4; --code-tag: #f09a88; --code-attr: #f0d27a; --code-flag: #9fc4ff; --code-var: #f2b0c4; --code-err: #ff9d9d;
+}
+
+/* ── vigil: candle-lit night ──────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-variant='vigil'] {
+  --bg: #1a120c;
+  --surface: #261a11;
+  --ink: #f0e2c0;
+  --ink-2: #d6c49b;
+  --ink-3: #b9a57a;
+  --hair: rgba(240, 226, 192, 0.2);
+  --hair-strong: rgba(240, 226, 192, 0.5);
+  --accent: #e57a67;
+  --accent-strong: #f0a090;
+  --hl: #d9b04a;
+  --hl-ink: #1a120c;
+  --gold: #d9b04a;
+  --burn: rgba(0, 0, 0, 0.45);
+  --burnt: #0e0a07;
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff6b6b;
+}
+
+/* ── rubric: a red vellum ground, cream ink, gold ─────────────────────────────────────────────────────────────────── */
+:root[data-tone='rubric'] {
+  --bg: #6b160f;
+  --surface: #7e2018;
+  --ink: #f6e9c9;
+  --ink-2: #ecd6b5;
+  --ink-3: #dfc29c;
+  --hair: rgba(246, 233, 201, 0.28);
+  --hair-strong: rgba(246, 233, 201, 0.62);
+  --accent: #f0cd6a;
+  --accent-strong: #f8e09a;
+  --hl: #f0cd6a;
+  --hl-ink: #4a0f0a;
+  --gold: #f0cd6a;
+  --burn: rgba(0, 0, 0, 0.35);
+  --burnt: #460e0a;
+
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
+}
+
+/* ── lapis: a blue vellum ground, cream ink, gold ─────────────────────────────────────────────────────────────────── */
+:root[data-tone='lapis'] {
+  --bg: #14306e;
+  --surface: #1c3d86;
+  --ink: #f6e9c9;
+  --ink-2: #e3e8f7;
+  --ink-3: #c0cdee;
+  --hair: rgba(246, 233, 201, 0.26);
+  --hair-strong: rgba(246, 233, 201, 0.6);
+  --accent: #f0cd6a;
+  --accent-strong: #f8e09a;
+  --hl: #f0cd6a;
+  --hl-ink: #0c1f4a;
+  --gold: #f0cd6a;
+  --burn: rgba(0, 0, 0, 0.35);
+  --burnt: #0d1f48;
+
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
+}
+
+/* ── the stage: aged edges and a double gold frame ────────────────────────────────────────────────────────────────── */
+.stage {
+  background-image: radial-gradient(120% 100% at 50% 50%, transparent 55%, var(--burn) 100%);
+  outline: 7px double var(--gold);
+  outline-offset: -30px;
+}
+
+/* ── type: blackletter for the lettering (never in capitals), Garamond for the text ───────────────────────────────── */
+.t-statement { font-family: var(--font-display); font-weight: 700; letter-spacing: 0; line-height: 1.05; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-style: italic; font-weight: 400; letter-spacing: 0.005em; line-height: 1.22; }
+.t-numeral { font-family: var(--font-display); font-weight: 700; letter-spacing: 0; line-height: 0.9; color: var(--accent); text-shadow: 3px 3px 0 var(--gold); }
+.t-meta { font-family: var(--font-sans); font-weight: 500; letter-spacing: 0.03em; text-transform: none; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-size: 26px; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.panel { box-shadow: inset 0 0 0 5px var(--surface), inset 0 0 0 6px var(--hair-strong); }
+.chip { font-family: var(--font-sans); font-size: 24px; font-weight: 500; letter-spacing: 0.06em; text-transform: none; color: var(--ink); border: 2px solid var(--ink-3); }
+.chip.on { color: var(--hl-ink); background: var(--hl); border-color: var(--gold); }
+/* a rubric line over a gold one */
+.rule { background: linear-gradient(to bottom, var(--accent) 0 40%, transparent 40% 60%, var(--gold) 60% 100%); }
+.rule.accent { background: linear-gradient(to bottom, var(--accent) 0 40%, transparent 40% 60%, var(--gold) 60% 100%); }
+
+/* emphasis: gold leaf behind the words */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.22em; margin: 0 -0.05em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
