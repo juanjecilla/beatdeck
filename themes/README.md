@@ -24,6 +24,7 @@ npm run init -- --title "My talk" --author "Your Name" --lang en --theme swiss
 | ![brutalist](../docs/media/themes/brutalist-thumb.png) | [**brutalist**](brutalist/) | Raw and loud: Anton capitals, 4px black outlines, hard offset shadows, one yellow fill, one red. Best for opinionated talks with short statements. | day · night | both | Anton, Archivo |
 | ![bauhaus](../docs/media/themes/bauhaus-thumb.png) | [**bauhaus**](bauhaus/) | Geometric and primary: Jost, cream ground, red, yellow and blue, square panels with a coloured bar, circle chips, a three-colour strip. Best for design, structure and teaching. | day · night | both | Jost |
 | ![riso](../docs/media/themes/riso-thumb.png) | [**riso**](riso/) | A risograph print: paper, fluorescent pink and deep blue, a headline printed out of register, pink block shadows, a halftone edge. Best for zines, community and creative talks. | day · night | both | Bricolage Grotesque |
+| ![gazette](../docs/media/themes/gazette-thumb.png) | [**gazette**](gazette/) | A newspaper front page: newsprint, Playfair Display headlines, a text serif, double rules, a masthead rule, one oxblood red; a breaking-news banner tone. Best for media, history and argument-led talks. | day · night | both | Playfair Display, Source Serif 4 |
 
 **Room** is what the theme was checked for: `bright` (a lit room, a projector), `dark` (a dark room, a stream) or `both` (a variant for each, key **T**).
 
