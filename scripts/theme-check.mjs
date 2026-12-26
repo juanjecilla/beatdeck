@@ -11,15 +11,19 @@
 // Exits 1 on any failure. Warnings never fail.
 //
 // Contract (what a theme must define, see themes/README.md):
-//   · theme.json: name (= folder), title, summary, packages, fonts, variants, room
-//   · <name>.css declares, in plain `:root`, the base tokens and all 17 --code-* tokens, and the five type roles
+//   · theme.json: name (= folder), title, summary, packages, fonts, variants (at most one axis, named "look"), room, tones
+//     (false, or a map of the gallery's scene ids to the theme's tones: {"02": "violet"})
+//   · <name>.css declares, in plain `:root`, the base tokens and all 17 --code-* tokens, and the five type roles;
+//     outside `:root` a text colour (`color:`) is a var(), never a literal, so that the contrast check sees it
+//     (a literal that is not text, or not meant to be read, carries a `/* decorative */` comment after it)
 //   · index.ts imports neutral.css → kit/kit.css → ./<name>.css, and exports fonts and variants
 //   · every non-default variant value has a [data-variant='…'] rule; a theme with `tones` has [data-tone='…'] rules
 //   · README.md; links in it carry "checked YYYY-MM-DD"
 // Contrast: it cascades neutral.css → kit.css → <name>.css the way the browser would for
 // <html data-variant="…" data-tone="…"> (rule specificity first, then source order), for every variant value × every tone
 // (+ none), and requires 4.5:1 for:
-//   · ink, ink-2, ink-3, accent on bg, and on surface (`contrast.surface: false` opts out: a theme whose panels re-scope the tokens)
+//   · ink, ink-2, ink-3, accent on bg, and on surface (`contrast.surface: false` opts out: a theme whose panels re-scope the
+//     tokens, which must then list the panel's ink, accent and ok/warning/fault pairs in `contrast.pairs` itself)
 //   · every --code-* on --code-bg, which must be opaque (a code block sits on the stage, a panel or a sheet: its backdrop is not known)
 //   · ok, warning, fault on bg and surface, in every tone (a tone whose ground they do not read on restates them)
 //   · --op-accent on the operator UI (#161616), white on --op-accent-strong
@@ -550,6 +554,26 @@ export function contrastAudit(blocks, manifest) {
   return { checked, failures: [...new Set(failures)], notes: [...new Set(notes)], looks: looks.length, tones: tones.length };
 }
 
+// ── literal text colours ─────────────────────────────────────────────────────────────────────────────────────────────
+const LITERAL_COLOR = /^(?:#[0-9a-f]{3,8}\b|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(|white\b|black\b)/i;
+const ROOT_ONLY = /^:root(?:\[[^\]]+\])*(?:\s*,\s*:root(?:\[[^\]]+\])*)*$/;
+
+/**
+ * `color:` declarations outside `:root` whose value is a literal colour (the contrast check reads tokens only, so a
+ * literal text colour would escape it). `/* decorative *\/` right after the declaration opts it out.
+ */
+export function literalTextColors(css) {
+  const out = [];
+  for (const m of css.matchAll(/([^{}@]+?)\s*{([^{}]*)}/g)) {
+    const selector = m[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim();
+    if (!selector || ROOT_ONLY.test(selector)) continue;
+    for (const d of m[2].matchAll(/(?<![\w-])color\s*:\s*([^;}]+?)\s*(;|$)\s*(\/\*[^*]*\*\/)?/g)) {
+      if (LITERAL_COLOR.test(d[1]) && !/decorative/i.test(d[3] ?? '')) out.push({ selector, value: d[1] });
+    }
+  }
+  return out;
+}
+
 // ── the contract ───────────────────────────────────────────────────────────────────────────────────────────────────
 /**
  * Static rules for themes/<name>/. Returns { errors, warnings, auditable }: `auditable` is false when theme.json is too
@@ -587,6 +611,13 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
     }
     if (!pairsOk || !decorativeOk) auditable = false;
   }
+  const axes = Object.keys(variantsOk ? manifest.variants : {});
+  need(axes.length <= 1, 'theme.json: at most one variant axis per theme (the toggle and the gallery cycle one)');
+  need(axes.every((k) => k === 'look'), 'theme.json: the variant axis is named "look" (init and the gallery wire `variants.look`)');
+  if (manifest.contrast && typeof manifest.contrast === 'object' && !Array.isArray(manifest.contrast) && manifest.contrast.surface === false) {
+    const fgs = (Array.isArray(manifest.contrast.pairs) ? manifest.contrast.pairs : []).filter(isPair).map((pr) => pr[0]);
+    for (const st of ['ok', 'warning', 'fault']) need(fgs.some((f) => new RegExp(`(^|-)${st}$`).test(f)), `theme.json: contrast.surface is false (panels re-scope the tokens), so list the panel's ${st} colour in contrast.pairs, e.g. ["panel-${st}", "panel"]: nothing else checks it`);
+  }
 
   const written = cssProblems(`${name}.css`, css);
   errors.push(...written.errors);
@@ -602,7 +633,16 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
       if (val === v.default) continue;
       need(blocks.some((b) => b.conds[attrKey(v)] === val), `${name}.css: no :root[${v.attr}='${val}'] rule: the variant "${val}" changes nothing`);
     }
-    if (manifest.tones) need(blocks.some((b) => b.conds['data-tone']), `${name}.css: theme.json says "tones": true but no :root[data-tone='…'] rule exists`);
+    const toneRules = new Set(blocks.map((b) => b.conds['data-tone']).filter(Boolean));
+    if (manifest.tones === undefined || manifest.tones === false) {
+      need(!toneRules.size, `${name}.css defines :root[data-tone='…'] rules but theme.json has no "tones": list the tones the gallery shows ({"02": "violet"})`);
+    } else {
+      need(manifest.tones && typeof manifest.tones === 'object' && !Array.isArray(manifest.tones), 'theme.json: "tones" must be false, or a map of the gallery\'s scene ids to tones ({"02": "violet"})');
+      for (const [scene, tone] of Object.entries(manifest.tones && typeof manifest.tones === 'object' ? manifest.tones : {})) {
+        need(toneRules.has(tone), `theme.json: tones["${scene}"] is "${tone}", which has no :root[data-tone='${tone}'] rule`);
+      }
+    }
+    for (const l of literalTextColors(css)) errors.push(`${name}.css: \`${l.selector}\` sets color: ${l.value} outside :root. Use a token so the contrast check sees it, or add /* decorative */ after it`);
   }
 
   need(/import\s+['"]\.\.\/neutral\.css['"]/.test(indexTs) && /import\s+['"]\.\.\/kit\/kit\.css['"]/.test(indexTs) && indexTs.indexOf('neutral.css') < indexTs.indexOf('kit.css') && indexTs.indexOf('kit.css') < indexTs.indexOf(`./${name}.css`),

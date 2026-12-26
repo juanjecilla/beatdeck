@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, nonCssWhitespace, parseColor, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules } from '../../scripts/theme-check.mjs';
+import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, literalTextColors, nonCssWhitespace, parseColor, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules } from '../../scripts/theme-check.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
 const ABS = (hex) => parseColor(hex);
@@ -643,6 +643,36 @@ test('contractLint: a declared variant must change something; tones need rules',
   assert.ok(lint({ css: g.css.replace(NIGHT, '') }).errors.some((m) => m.includes("'night'")));
   assert.ok(lint({ manifest: { ...g.manifest, tones: true } }).errors.some((m) => m.includes('tones')));
 });
+test('contractLint: tones are a map of scene ids to tones that have a rule; no tone rule without a map', () => {
+  const g = good();
+  const sun = ":root[data-tone='sun'] { --accent: #8a2006; }";
+  const toned = { ...g.manifest, tones: { '02': 'sun' } };
+  assert.deepEqual(lint({ manifest: toned, css: g.css + sun }).errors, []);
+  assert.ok(lint({ manifest: toned, css: g.css }).errors.some((m) => m.includes("tones[\"02\"] is \"sun\"")), 'a tone the CSS does not define');
+  assert.ok(lint({ manifest: g.manifest, css: g.css + sun }).errors.some((m) => m.includes("defines :root[data-tone='…'] rules but theme.json has no \"tones\"")));
+  assert.deepEqual(lint({ manifest: { ...g.manifest, tones: false } }).errors, [], 'false = no tones');
+  assert.ok(lint({ manifest: { ...g.manifest, tones: ['sun'] }, css: g.css + sun }).errors.some((m) => m.includes('"tones" must be false, or a map')));
+});
+test('contractLint: one variant axis, named "look"', () => {
+  const g = good();
+  const two = { ...g.manifest.variants, size: { attr: 'data-size', values: ['s', 'l'], default: 's' } };
+  assert.ok(lint({ manifest: { ...g.manifest, variants: two }, css: g.css + ":root[data-size='l'] { --ink: #000; }" }).errors.some((m) => m.includes('at most one variant axis')));
+  const named = { phosphor: g.manifest.variants.look };
+  assert.ok(lint({ manifest: { ...g.manifest, variants: named } }).errors.some((m) => m.includes('named "look"')));
+});
+test('literalTextColors: a literal text colour outside :root is found; tokens, :root and /* decorative */ are not', () => {
+  const found = literalTextColors(`:root { color: #fff; } .a { color: var(--ink); } .b { color: #123456; } .c { color: rgba(0,0,0,.5); } .d { color: #fff; /* decorative */ } .e { background: #fff; border-color: red; } .f { color: white }`);
+  assert.deepEqual(found.map((f) => f.selector), ['.b', '.c', '.f']);
+  assert.ok(lint({ css: good().css + ' .t-x { color: #abcdef; }' }).errors.some((m) => m.includes('.t-x') && m.includes('#abcdef')));
+});
+test('contractLint: opting out of the surface check means listing the panel\'s status colours yourself', () => {
+  const g = good();
+  const noPairs = { ...g.manifest, contrast: { surface: false, pairs: [['panel-ink', 'panel']] } };
+  const e = lint({ manifest: noPairs }).errors;
+  for (const st of ['ok', 'warning', 'fault']) assert.ok(e.some((m) => m.includes(`panel's ${st} colour`)), st);
+  const all = { ...g.manifest, contrast: { surface: false, pairs: [['panel-ok', 'bg'], ['sheet-warning', 'bg'], ['fault', 'bg']] } };
+  assert.deepEqual(lint({ manifest: all }).errors.filter((m) => m.includes('contrast.surface')), []);
+});
 test('contractLint: manifest shape, name = folder, room, darkVariant', () => {
   const g = good();
   assert.ok(lint({ manifest: { ...g.manifest, name: 'other' } }).errors.some((m) => m.includes('"name"')));
@@ -656,6 +686,7 @@ test('contractLint: index.ts import order and exports', () => {
 });
 test('contractLint: README with links needs a check date; font packages must be dependencies', () => {
   assert.ok(lint({ readme: '# demo\nhttps://example.org' }).errors.some((m) => m.includes('checked')));
+  assert.deepEqual(lint({ readme: '# demo\nhttps://example.org\nChecked 2026-12-26.' }).errors, [], 'the date may open a sentence');
   assert.ok(lint({ manifest: { ...good().manifest, packages: ['@fontsource/nope'] }, repoDeps: { inter: '1' } }).errors.some((m) => m.includes('@fontsource/nope')));
 });
 
