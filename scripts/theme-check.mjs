@@ -87,9 +87,11 @@ function styleRules(css) {
   return out;
 }
 
-const ROOT = /^:root(?![\w-])/;
+const ROOT = /^:root(?![\w-])/i; // a pseudo-class name is case-insensitive: :ROOT is :root
 /**
  * The attribute conditions of a `:root` selector: `:root[data-x='y']` → { 'data-x': 'y' } (quotes optional, several allowed).
+ * Names are read the way a browser matches them in an HTML document: attribute names and `:root` ignore case, so
+ * `:ROOT[DATA-X=y]` is `{ 'data-x': 'y' }`; the value keeps the case it was written in (data-* values are case-sensitive).
  * null when the selector starts with :root but is something the checker cannot evaluate (`:root.dark`, `:root[data-x]`,
  * `:root[data-x~=y]`, `:root:not(…)`, a repeated attribute); undefined when it is not about :root at all.
  * A repeated attribute (`[data-x=y][data-x=y]`) is not placed: the browser counts each one in the specificity, which this
@@ -102,8 +104,9 @@ export function rootConds(selector) {
   const conds = {};
   while (attr.lastIndex < rest.length) {
     const m = attr.exec(rest);
-    if (!m || Object.hasOwn(conds, m[1])) return null;
-    conds[m[1]] = m[2] ?? m[3] ?? m[4];
+    const name = m?.[1].toLowerCase();
+    if (!m || Object.hasOwn(conds, name)) return null;
+    conds[name] = m[2] ?? m[3] ?? m[4];
   }
   return conds;
 }

@@ -93,6 +93,22 @@ test('rootConds: a repeated attribute cannot be placed (the browser counts each 
   assert.ok(e.some((m) => m.includes(':root[data-tone=x][data-tone=x]') && m.includes('cannot place')), e.join('\n'));
 });
 
+test('rootConds: names a browser matches case-insensitively are read that way (attribute names, :root); values keep their case', () => {
+  assert.deepEqual(rootConds(':root[DATA-TONE=x]'), { 'data-tone': 'x' });
+  assert.deepEqual(rootConds(":root[Data-Variant='Night']"), { 'data-variant': 'Night' }); // data-* values are case-sensitive: Night is not night
+  assert.deepEqual(rootConds(':ROOT[data-tone=x]'), { 'data-tone': 'x' });
+  assert.deepEqual(rootConds(':Root'), {});
+  // one attribute twice, whatever the case: not placed (R50)
+  for (const odd of [':root[data-tone=x][DATA-TONE=x]', ':ROOT[Data-Tone=x][data-tone=y]']) assert.equal(rootConds(odd), null, odd);
+  assert.deepEqual(unsupportedRootRules(':ROOT[data-tone=x][DATA-TONE=x] { --ink: #ffffff }'), [':ROOT[data-tone=x][DATA-TONE=x]']);
+  // so a rule spelled that way applies, as it does in a browser: ink #f0f0f0 on the (light) ground fails in the night look
+  const base = css(tokens());
+  for (const spelled of [":root[DATA-VARIANT='night']", ":ROOT[data-variant='night']"]) {
+    const r = contrastAudit(rootBlocks(`${base} ${spelled} { --ink: #f0f0f0; }`), manifest);
+    assert.ok(r.failures.some((f) => /^night \/ default: ink on bg/.test(f)), `${spelled}\n${r.failures.join('\n')}`);
+  }
+});
+
 test('cascade: more conditions win over source order, then later wins', () => {
   const b = rootBlocks(`:root[data-variant='night'][data-tone='sun'] { --a: 3 } :root { --a: 0 } :root[data-tone='sun'] { --a: 1 } :root[data-variant='night'] { --a: 2 }`);
   assert.equal(cascade(b, {}).a, '0');
