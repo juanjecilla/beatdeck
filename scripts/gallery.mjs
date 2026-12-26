@@ -18,14 +18,17 @@
 //         · the code samples hit every token kind (the gallery's own guard)
 //   5 · previews                docs/media/themes/<name>[-<variant>].png (a contact sheet) and <name>-thumb.png (480×270).
 //                               They are staged apart and replace the committed ones only when the whole run passed; a failed
-//                               run keeps its frames in artifacts/gallery-<name>/ and leaves docs/media/themes/ as it was.
+//                               run keeps its contact sheets and its beat frames in artifacts/gallery-<name>/ and leaves
+//                               docs/media/themes/ as it was (--out must not be that directory, or hold it).
+//                               With `all` each theme is a run of its own: a theme that fails leaves its own previews alone,
+//                               and the themes that passed before it have already published theirs.
 // Port 4176 is used for the shots (and 4174 by --verify): do not keep a preview open on them. Repo-only: init removes this.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { auditFrame, contactSheet, coveredWarnings, edgeWarnings, launchBrowser, name, publishPreviews, settle, startServer } from './lib.mjs';
+import { auditFrame, contactSheet, coveredWarnings, dirsOverlap, edgeWarnings, launchBrowser, name, publishPreviews, settle, startServer } from './lib.mjs';
 import { missingFonts } from './theme-check.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -66,6 +69,8 @@ if (names.length > 1) {
 }
 
 const n = names[0];
+const KEPT = `artifacts/gallery-${n}`;
+if (dirsOverlap(OUT, KEPT)) { console.error(`✕ gallery: --out=${OUT} overlaps ${KEPT}/, where a failed run keeps its frames: use another directory`); process.exit(1); }
 const theme = JSON.parse(readFileSync(`themes/${n}/theme.json`, 'utf8'));
 const dist = `dist-gallery-${n}`;
 const problems = [];
@@ -184,9 +189,9 @@ if (flag('verify') && !problems.length) {
 }
 
 // the previews: a passing run replaces the committed ones, a failed one never touches them
-const { dir, files } = publishPreviews({ staged, out: OUT, kept: `artifacts/gallery-${n}`, ok: !problems.length });
+const { dir, files } = publishPreviews({ staged, out: OUT, kept: KEPT, ok: !problems.length, frames: tmp });
 for (const f of files) console.log(`  ${f.endsWith('-thumb.png') ? 'thumbnail' : 'contact sheet'} → ${join(dir, f)}`);
-if (problems.length) console.log(`  ${OUT}/ is as it was; this run's frames are in ${dir}/`);
+if (problems.length) console.log(`  ${OUT}/ is as it was; this run's contact sheets and beat frames are in ${dir}/`);
 rmSync(tmp, { recursive: true, force: true });
 
 console.log(problems.length

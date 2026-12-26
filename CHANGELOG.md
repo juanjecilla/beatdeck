@@ -39,7 +39,9 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   (`BEATDECK_THEME`), checks the build offline, audits every beat in every variant (overflow, covered text, console errors, fonts
   that did not load, any request to another origin) and shoots a contact sheet per variant and a thumbnail into
   `docs/media/themes/`, but only when the whole run passed: a failed run leaves the committed previews alone and keeps its
-  frames in `artifacts/gallery-<name>/`. `--verify` also walks every beat. The gallery asks a theme module for `fonts` and
+  contact sheets and beat frames in `artifacts/gallery-<name>/` (so `--out` must not be that directory or hold it; with `all`,
+  each theme is a run of its own, so the themes that passed before a failure have already published theirs). `--verify` also
+  walks every beat. The gallery asks a theme module for `fonts` and
   `variants` only, as the contract says; its manifest and `darkVariant` come from `theme.json`.
 - `theme:check` also fails a theme whose variant axis is not named `look`, whose `tones` do not match its CSS, that sets a text
   colour outside `:root` that is not a `var()` (a hex, a named colour, `rgb()`, `color-mix()`: it would escape the contrast
@@ -49,6 +51,11 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   `"tones": true` is accepted with a warning.
 - Fix: `init --theme constructor` (or `__proto__`) is an unknown theme and stops before anything is deleted; `startServer`
   refuses a port that already answers instead of serving another run's build. Regression R45.
+- Fix: `export` and `verify` check the preview port before they delete their previous output (a busy port used to cost the
+  previous run's evidence); the gallery builds when the checkout's path has an apostrophe in it; `gallery --out` cannot be the
+  directory where a failed run keeps its frames (it deleted the previous previews and then reported the output as unchanged), and a
+  failed run keeps its beat frames as well as its contact sheets; `npm run upgrade` removes the repo-only `gallery` script that an
+  older upgrader added to a talk without the file it runs. Regression R46.
 - Fix (poster): the night variant's `--ok`, `--warning` and `--fault` were about 1.6:1 on a cream sheet. Sheets now use their own
   status colours.
 - The skill asks the agent, when the speaker gave no brand and named no theme, to offer 2–3 themes from the collection with their

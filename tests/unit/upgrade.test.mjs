@@ -123,3 +123,24 @@ test('the kit is engine: upgrade refreshes themes/kit, and leaves themes/<name> 
   assert.ok(ENGINE_DIRS.includes('themes/kit'));
   assert.ok(!ENGINE_DIRS.some((d) => /^themes\/(?!kit)/.test(d)) && !ENGINE_FILES.some((f) => /^themes\/(?!neutral|light|kit)/.test(f)));
 });
+
+// R46: a talk upgraded by an older upgrader was handed the repo-only `gallery` script (the older filter did not know it) without
+// the file it runs. The current upgrader removes that dead script, and leaves one the talk wrote itself.
+function scriptsAfterUpgrade(scripts) {
+  const real = mkdtempSync(join(realpathSync(tmpdir()), 'bd-gallery-script-'));
+  try {
+    mkdirSync(join(real, 'scripts'));
+    cpSync(join(repo, 'scripts/upgrade.mjs'), join(real, 'scripts/upgrade.mjs'));
+    writeFileSync(join(real, 'package.json'), JSON.stringify({ name: 'my-talk', version: '0.0.1', scripts, dependencies: {}, devDependencies: {} }));
+    const r = spawnSync(process.execPath, [join(real, 'scripts/upgrade.mjs'), '--from', repo], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(readFileSync(join(real, 'package.json'), 'utf8')).scripts;
+  } finally { rmSync(real, { recursive: true, force: true }); }
+}
+const repoGallery = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')).scripts.gallery;
+test('upgrade removes the repo-only gallery script that an older upgrader added', () => {
+  assert.equal(scriptsAfterUpgrade({ gallery: repoGallery }).gallery, undefined);
+});
+test('upgrade leaves a gallery script the talk wrote itself', () => {
+  assert.equal(scriptsAfterUpgrade({ gallery: 'node my-gallery.mjs' }).gallery, 'node my-gallery.mjs');
+});

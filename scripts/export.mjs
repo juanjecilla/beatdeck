@@ -26,7 +26,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PDFiumLibrary } from '@hyzyla/pdfium';
 import { PDFDocument, StandardFonts, TextRenderingMode, popGraphicsState, pushGraphicsState, rgb, setTextRenderingMode } from 'pdf-lib';
-import { auditFrame, builtLocales, coveredWarnings, failedPage, imageDiff, imageDiffRgba, launchBrowser, name, reportPage, settle as settleOn, sleep, startServer, textRuns } from './lib.mjs';
+import { assertPortFree, auditFrame, builtLocales, coveredWarnings, failedPage, imageDiff, imageDiffRgba, launchBrowser, name, reportPage, settle as settleOn, sleep, startServer, textRuns } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const pos = args.filter((a) => !a.startsWith('--'));
@@ -46,6 +46,9 @@ const FORMATS = (flagValues('format')[0] ?? 'pdf,png').split(',').map((f) => f.t
 for (const f of FORMATS) if (!['pdf', 'png'].includes(f)) fail(`--format ${f}: use pdf and/or png`);
 const WANT_PDF = FORMATS.includes('pdf'), WANT_PNG = FORMATS.includes('png');
 const VARIANT_ARGS = flagValues('variant');
+
+// the preview port first: startServer refuses a busy one, and by then OUT (the previous run's output) would be deleted
+await assertPortFree().catch((e) => fail(e.message));
 
 // a multi-locale build (<dist>/locales.json): one export per locale, one after the other (one preview port)
 const locales = builtLocales(DIST);

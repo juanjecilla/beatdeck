@@ -50,9 +50,28 @@ test('release workflow tags only from main and validates the notes before taggin
 // is generated, with the manifest and `darkVariant` taken from theme.json.
 test('the gallery builds its theme module from theme.json, not from extra exports of index.ts', () => {
   const v = read('vite.gallery.config.ts');
-  assert.match(v, /export \* from '\$\{dir\}\/index\.ts'/);
-  assert.match(v, /import manifest from '\$\{dir\}\/theme\.json'/);
+  assert.match(v, /export \* from \$\{JSON\.stringify\(`\$\{dir\}\/index\.ts`\)\}/);
+  assert.match(v, /import manifest from \$\{JSON\.stringify\(`\$\{dir\}\/theme\.json`\)\}/);
   assert.match(v, /export default manifest/);
   assert.match(v, /export const darkVariant = manifest\.darkVariant/);
   assert.doesNotMatch(v, /return target;/, 'resolveId must return the generated module, not the theme\'s index.ts');
 });
+
+// R46: the generated module wrote the checkout's path between hand-typed quotes: a checkout under /tmp/O'Connor/ ended the string
+// early and the gallery build failed with "Unexpected identifier". A path goes into generated source through JSON.stringify.
+test('the gallery never puts a path into generated source between hand-typed quotes', () => {
+  const v = read('vite.gallery.config.ts');
+  assert.doesNotMatch(v, /'\$\{dir\}/, "a path in '${dir}...' breaks on an apostrophe in the checkout's path");
+  assert.doesNotMatch(v, /"\$\{dir\}/, 'a path in "${dir}..." breaks on a quote in the checkout\'s path');
+});
+
+// R46: export and verify cleared their output directory before startServer refused a busy port, so a busy port cost the previous
+// run's evidence. The port is checked before the first deletion, in the multi-locale branch too.
+for (const script of ['export', 'verify']) {
+  test(`${script} checks the preview port before it deletes its previous output`, () => {
+    const src = read(`scripts/${script}.mjs`);
+    const check = src.indexOf('await assertPortFree(');
+    assert.ok(check > 0, `${script}.mjs must call assertPortFree`);
+    assert.ok(check < src.indexOf('rmSync(OUT'), `${script}.mjs deletes OUT before it checks the port`);
+  });
+}

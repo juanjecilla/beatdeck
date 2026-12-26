@@ -205,6 +205,11 @@ async function main() {
     (pkg.scripts ??= {})[k] = v;
     log.pkg.push(`script "${k}" added`);
   }
+  // the repo-only `gallery` script: an upgrader older than this one imports it (its filter does not know it) but never gets the file it runs
+  if (pkg.scripts?.gallery && pkg.scripts.gallery === upPkg.scripts?.gallery && !existsSync(join(root, 'scripts/gallery.mjs'))) {
+    delete pkg.scripts.gallery;
+    log.pkg.push('script "gallery" removed (it runs a file of the beatdeck repository, which a talk does not have)');
+  }
   if (!dry) writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 
   // 5 · leftovers of the beatdeck repo in talks copied before `init` cleaned them (reported; removed with --clean)

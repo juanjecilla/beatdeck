@@ -34,9 +34,10 @@ function galleryTheme(theme: string | null): Plugin {
     load(id) {
       if (id !== VIRTUAL || !theme) return null;
       const dir = slash(root(`./themes/${theme}`));
+      // a path goes into generated source through JSON.stringify: hand-typed quotes end early on an apostrophe in the checkout's path
       return [
-        `export * from '${dir}/index.ts';`,
-        `import manifest from '${dir}/theme.json';`,
+        `export * from ${JSON.stringify(`${dir}/index.ts`)};`,
+        `import manifest from ${JSON.stringify(`${dir}/theme.json`)};`,
         'export default manifest;',
         'export const darkVariant = manifest.darkVariant;',
       ].join('\n');
