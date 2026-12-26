@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, parseColor, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules } from '../../scripts/theme-check.mjs';
@@ -85,6 +85,34 @@ test('cascade: more conditions win over source order, then later wins', () => {
   assert.equal(cascade(b, { 'data-tone': 'sun' }).a, '1');
   assert.equal(cascade(b, { 'data-variant': 'night' }).a, '2');
   assert.equal(cascade(b, { 'data-variant': 'night', 'data-tone': 'sun' }).a, '3');
+});
+
+test('cascade: !important beats specificity and source order, like the browser; the flag is not part of the value', () => {
+  const ink = (sheet, attrs = {}) => cascade(rootBlocks(sheet), attrs).ink;
+  // the flag is read off the value, whatever its spelling
+  for (const flag of ['!important', '! important', '!IMPORTANT', ' !important ']) assert.equal(ink(`:root { --ink: #cccccc${flag}; }`), '#cccccc', flag);
+  // inside one rule an earlier !important survives a later normal declaration; at equal priority the later one wins
+  assert.equal(ink(':root { --ink: #cccccc !important; --ink: #111111; }'), '#cccccc');
+  assert.equal(ink(':root { --ink: #111111; --ink: #cccccc !important; }'), '#cccccc');
+  assert.equal(ink(':root { --ink: #111111 !important; --ink: #cccccc !important; }'), '#cccccc');
+  assert.equal(ink(':root { --ink: #111111; --ink: #cccccc; }'), '#cccccc');
+  // across rules: an important plain :root beats a normal rule that is more specific and later; among important ones, specificity decides
+  const night = { 'data-variant': 'night' };
+  assert.equal(ink(":root { --ink: #cccccc !important; } :root[data-variant='night'] { --ink: #111111; }", night), '#cccccc');
+  assert.equal(ink(":root { --ink: #cccccc !important; } :root[data-variant='night'] { --ink: #111111 !important; }", night), '#111111');
+  assert.equal(ink(":root { --ink: #cccccc !important; } :root[data-variant='night'] { --ink: #111111 !important; }"), '#cccccc'); // night does not apply
+  // the flag belongs to its token: the other tokens of the rule stay normal
+  const b = rootBlocks(":root { --ink: #cccccc !important; --bg: #ffffff; } :root[data-variant='night'] { --ink: #111111; --bg: #000000; }");
+  assert.deepEqual(cascade(b, night), { ink: '#cccccc', bg: '#000000' });
+});
+
+test('contrastAudit judges the colour the browser keeps: an !important token is not hidden by a later normal one', () => {
+  const hidden = contrastAudit(rootBlocks(css(tokens()) + ':root { --ink: #cccccc !important; --ink: #111111; }'), { variants: {} });
+  assert.ok(hidden.failures.some((f) => /ink on bg/.test(f)), hidden.failures.join('\n'));
+  const later = contrastAudit(rootBlocks(css(tokens()) + ":root { --ink: #cccccc !important; } :root[data-variant='night'] { --ink: #111111; }"), manifest);
+  assert.ok(later.failures.some((f) => /^night \/ default: ink on bg/.test(f)), later.failures.join('\n'));
+  // and a lone !important value is read as a colour, not reported as an unreadable one
+  assert.deepEqual(contrastAudit(rootBlocks(css(tokens()) + ':root { --ink: #111111 !important; }'), { variants: {} }).failures, []);
 });
 
 const tokens = (over = {}) => ({
@@ -277,6 +305,37 @@ test('cli: checks a theme folder, prints ✓/✕ and exits 0/1; --json is parsea
     assert.equal(j[0].name, 'demo');
     assert.ok(j[0].errors.length > 0);
     assert.equal(run('nope').status, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('cli: runs when it is started through a symlink, so a failing theme cannot pass in silence; importing it runs nothing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bd-themecheck-'));
+  try {
+    mkdirSync(join(dir, 'themes/kit'), { recursive: true });
+    mkdirSync(join(dir, 'themes/demo'));
+    cpSync(join(repo, 'themes/neutral.css'), join(dir, 'themes/neutral.css'));
+    cpSync(join(repo, 'themes/kit/kit.css'), join(dir, 'themes/kit/kit.css'));
+    const g = good();
+    const write = (f, c) => writeFileSync(join(dir, 'themes/demo', f), c);
+    write('theme.json', JSON.stringify(g.manifest));
+    write('demo.css', g.css);
+    write('index.ts', g.indexTs);
+    write('README.md', g.readme);
+    // a project that reaches the engine's scripts/ through a link: argv[1] keeps the link, import.meta.url is the real file
+    symlinkSync(join(repo, 'scripts'), join(dir, 'scripts'));
+    const run = (...a) => spawnSync(process.execPath, [join(dir, 'scripts/theme-check.mjs'), ...a, '--themes-dir', join(dir, 'themes')], { cwd: dir, encoding: 'utf8' });
+    const ok = run('demo');
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.match(ok.stdout, /^✓ demo/);
+    write('demo.css', g.css.replace('--ink: #111111', '--ink: #cccccc'));
+    const bad = run('demo');
+    assert.equal(bad.status, 1, 'a failing theme exited 0 through the link: ' + bad.stdout + bad.stderr);
+    assert.match(bad.stdout, /✕ demo/);
+    // the guard still keeps an import inert: another script that imports the checker must not run it
+    writeFileSync(join(dir, 'importer.mjs'), `import ${JSON.stringify(join(repo, 'scripts/theme-check.mjs'))}; console.log('inert');`);
+    const imported = spawnSync(process.execPath, [join(dir, 'importer.mjs')], { cwd: dir, encoding: 'utf8' });
+    assert.equal(imported.status, 0, imported.stdout + imported.stderr);
+    assert.equal(imported.stdout.trim(), 'inert');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

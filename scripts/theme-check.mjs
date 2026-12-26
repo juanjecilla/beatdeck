@@ -29,7 +29,9 @@
 // `bg` must be opaque. A translucent --surface, or a background in `contrast.pairs`, is read as sitting on `bg` (panels do).
 // Only top-level `:root` rules are read. `:root[data-x='y']` (quotes optional) is a condition; any other `:root` rule that sets
 // custom properties (`:root.dark`, `:root[data-x]`, one inside @media) cannot be placed, so it is an error, never ignored.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+// `!important` on a token is honoured the way the browser does: it beats every normal declaration of that token, whatever its
+// specificity or place, and among important ones specificity and then source order decide.
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,8 +45,23 @@ const OP_GROUND = '#161616'; // the lightest ground of the operator UI (overview
 // ── css → token blocks ─────────────────────────────────────────────────────────────────────────────────────────────
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@import[^;]*;/g, '');
 
+const BANG = /\s*!\s*important\s*$/i;
+/** The custom properties one rule sets. Inside a rule an `!important` declaration survives a later normal one; at equal priority the later wins. */
+function customProperties(body) {
+  const decls = {};
+  const important = new Set();
+  for (const d of body.matchAll(/--([\w-]+)\s*:\s*([^;]+);?/g)) {
+    const flagged = BANG.test(d[2]);
+    if (important.has(d[1]) && !flagged) continue;
+    decls[d[1]] = d[2].replace(BANG, '').trim();
+    if (flagged) important.add(d[1]);
+  }
+  return { decls, important };
+}
+
 /**
- * Every style rule of a stylesheet, one entry per selector of a comma list: { selector, decls: { token: value }, atRules }.
+ * Every style rule of a stylesheet, one entry per selector of a comma list: { selector, decls: { token: value }, important, atRules }.
+ * `important` is the set of tokens whose declaration in the rule is `!important` (their value in `decls` has the flag removed).
  * `atRules` are the at-rule preludes the rule sits inside (`@media …`). Rules of an at-rule itself (@font-face) are skipped.
  */
 function styleRules(css) {
@@ -62,9 +79,9 @@ function styleRules(css) {
       if (block) block.body += buf;
       buf = '';
       if (!block || block.prelude.startsWith('@')) continue;
-      const decls = Object.fromEntries([...block.body.matchAll(/--([\w-]+)\s*:\s*([^;]+);?/g)].map((d) => [d[1], d[2].trim()]));
+      const { decls, important } = customProperties(block.body);
       const atRules = open.map((b) => b.prelude).filter((p) => p.startsWith('@'));
-      for (const selector of block.prelude.split(',').map((x) => x.trim())) out.push({ selector, decls, atRules });
+      for (const selector of block.prelude.split(',').map((x) => x.trim())) out.push({ selector, decls, important, atRules });
     } else buf += ch;
   }
   return out;
@@ -89,14 +106,14 @@ export function rootConds(selector) {
   return conds;
 }
 
-/** The plain `:root[...]` rules of a stylesheet: { conds: { 'data-x': 'y' }, decls: { token: value }, order }. */
+/** The plain `:root[...]` rules of a stylesheet: { conds: { 'data-x': 'y' }, decls: { token: value }, important: Set of tokens, order }. */
 export function rootBlocks(css, fileOrder = 0) {
   const blocks = [];
   let n = 0;
   for (const r of styleRules(css)) {
     const conds = rootConds(r.selector);
     if (!conds || r.atRules.length) continue; // not :root, a selector we cannot read (unsupportedRootRules), or inside an at-rule
-    blocks.push({ conds, decls: r.decls, order: fileOrder * 1e6 + n++ });
+    blocks.push({ conds, decls: r.decls, important: r.important, order: fileOrder * 1e6 + n++ });
   }
   return blocks;
 }
@@ -111,12 +128,13 @@ export function unsupportedRootRules(css) {
     .map((r) => (r.atRules.length ? `${r.atRules.join(' ')} { ${r.selector} }` : r.selector));
 }
 
-/** The tokens the browser would compute on <html> carrying `attrs`: specificity first, then source order. */
+/** The tokens the browser would compute on <html> carrying `attrs`: `!important` first, then specificity, then source order. */
 export function cascade(blocks, attrs) {
   const applies = blocks.filter((b) => Object.entries(b.conds).every(([k, v]) => attrs[k] === v));
   applies.sort((a, b) => Object.keys(a.conds).length - Object.keys(b.conds).length || a.order - b.order);
   const t = {};
-  for (const b of applies) Object.assign(t, b.decls);
+  for (const b of applies) for (const [k, v] of Object.entries(b.decls)) if (!b.important?.has(k)) t[k] = v;
+  for (const b of applies) for (const k of b.important ?? []) t[k] = b.decls[k]; // an important declaration beats every normal one
   return t;
 }
 
@@ -379,4 +397,5 @@ function main(argv) {
   return bad ? 1 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));
+// real paths on both sides: argv[1] keeps a symlinked project path, import.meta.url is already resolved (as in upgrade.mjs)
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));
