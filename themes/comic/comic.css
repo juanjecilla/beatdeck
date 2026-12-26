@@ -1,0 +1,150 @@
+/*
+ * beatdeck · Comic theme.
+ *
+ * A comic-book page: cream paper with a Ben-Day halftone in the bottom-right corner, thick black outlines on every panel,
+ * a hard offset shadow behind it, Bangers capitals for headlines, labels and numerals, Comic Neue for the words. The headline
+ * is red with a black copy behind it. Variants: colour (cream, red and black) and noir (black page, white ink, deep red).
+ * Tones: pow (a yellow ground, red halftone) and sky (a blue ground, white ink), the loud panels of the page.
+ *
+ * Red on yellow is 3.9:1, so on the yellow tone the accent is a darker red.
+ *
+ * Fonts: Bangers and Comic Neue (SIL OFL), JetBrains Mono (already in beatdeck).
+ * npm: @fontsource/bangers, @fontsource/comic-neue.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- comic` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource/bangers';
+@import '@fontsource/comic-neue';
+@import '@fontsource/comic-neue/700.css';
+
+:root {
+  --font-sans: 'Comic Neue', 'Comic Sans MS', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-display: 'Bangers', Impact, 'Arial Narrow', sans-serif;
+
+  /* shape (themes/kit/kit.css): a thick outline and a hard shadow, like an inked panel */
+  --radius: 10px;
+  --radius-pill: 999px;
+  --border: 4px;
+  --rule-weight: 10px;
+  --frame: var(--ink);
+  --shadow: 8px 8px 0 var(--shade);
+
+  --bg: #fff7dc;
+  --surface: #ffffff;
+  --ink: #141414;
+  --ink-2: #2c2c2c;
+  --ink-3: #444444;
+  --hair: rgba(20, 20, 20, 0.16);
+  --hair-strong: rgba(20, 20, 20, 0.5);
+  --accent: #c8101a;
+  --accent-strong: #a30d15;
+  --hl: #ffd400;         /* the marker: .mark, .chip.on */
+  --hl-ink: #141414;
+  --shade: #141414;      /* the hard shadow behind panels and the headline (decoration) */
+  --dot: rgba(0, 135, 200, 0.32);    /* the halftone (decoration) */
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+  --op-accent: #ff6b6b;
+  --op-accent-strong: #c8101a;
+
+  /* code (CodeBlock): inked black, a comic palette */
+  --code-bg: #141414; --code-plain: #fff7dc; --code-kw: #ff7a85; --code-str: #7fe0b0; --code-num: #ffd400;
+  --code-com: #a3a091; --code-doc: #c0bba5; --code-dtag: #7fe0d8; --code-ann: #ffb04d; --code-fn: #7ec4ff;
+  --code-type: #e0b3ff; --code-prop: #ff9fc4; --code-tag: #ff8f7a; --code-attr: #ffe27a; --code-flag: #7ec4ff; --code-var: #ff9fc4; --code-err: #ff8a8a;
+}
+
+/* ── noir: a black page, white ink, one deep red ───────────────────────────────────────────────────────────────────── */
+:root[data-variant='noir'] {
+  --bg: #0e0e0e;
+  --surface: #1b1b1b;
+  --ink: #f6f6f6;
+  --ink-2: #dadada;
+  --ink-3: #b8b8b8;
+  --hair: rgba(246, 246, 246, 0.18);
+  --hair-strong: rgba(246, 246, 246, 0.55);
+  --accent: #ff5a5a;
+  --accent-strong: #ff8080;
+  --hl: #d90f1f;
+  --hl-ink: #ffffff;
+  --shade: #7d0c15;
+  --dot: rgba(255, 255, 255, 0.11);
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff6b6b;
+}
+
+/* ── pow: a yellow ground with a red halftone; the headline is a darker red ──────────────────────────────────────── */
+:root[data-tone='pow'] {
+  --bg: #ffd400;
+  --surface: #fff3a6;
+  --ink: #141414;
+  --ink-2: #1f1f1f;
+  --ink-3: #2f2f2f;
+  --hair: rgba(20, 20, 20, 0.28);
+  --hair-strong: rgba(20, 20, 20, 0.6);
+  --accent: #9b0a12;
+  --accent-strong: #7d080e;
+  --hl: #141414;
+  --hl-ink: #ffd400;
+  --shade: #141414;
+  --dot: rgba(200, 16, 26, 0.3);
+
+  --ok: #042819;
+  --warning: #2e1f00;
+  --fault: #460f0c;
+}
+
+/* ── sky: a blue ground, white ink, a yellow marker ───────────────────────────────────────────────────────────────── */
+:root[data-tone='sky'] {
+  --bg: #1450b4;
+  --surface: #0f3f8f;
+  --ink: #ffffff;
+  --ink-2: #f0f5ff;
+  --ink-3: #dbe7ff;
+  --hair: rgba(255, 255, 255, 0.3);
+  --hair-strong: rgba(255, 255, 255, 0.7);
+  --accent: #ffd400;
+  --accent-strong: #ffe566;
+  --hl: #ffd400;
+  --hl-ink: #141414;
+  --shade: #0a2a63;
+  --dot: rgba(255, 255, 255, 0.14);
+
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
+}
+
+/* ── the stage: a Ben-Day halftone that fades in toward the bottom-right corner (a ground-coloured layer hides the rest) ─ */
+.stage {
+  background-image:
+    linear-gradient(120deg, var(--bg) 0, var(--bg) 42%, transparent 88%),
+    radial-gradient(circle at center, var(--dot) 0 2.6px, transparent 3px);
+  background-size: 100% 100%, 16px 16px;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* the headline: Bangers in the accent colour, a hard copy behind it */
+.t-statement { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.03em; line-height: 0.96; white-space: nowrap; color: var(--accent); text-shadow: 6px 6px 0 var(--shade); }
+.t-editorial { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.005em; line-height: 1.15; }
+.t-numeral { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.02em; line-height: 0.86; font-variant-numeric: tabular-nums; color: var(--accent); text-shadow: 8px 8px 0 var(--shade); }
+.t-meta { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-display); font-size: 30px; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.chip { font-family: var(--font-display); font-size: 26px; font-weight: 400; letter-spacing: 0.1em; color: var(--ink); border-width: 3px; }
+.chip.on { color: var(--hl-ink); background: var(--hl); }
+.rule { background: var(--ink); }
+.rule.accent { background: var(--accent); }
+
+/* emphasis: a marker stroke with an inked edge */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.16em; margin: 0 -0.04em; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); the ring and the hard shadow go in box-shadow */
+.bd-code { box-shadow: 0 0 0 3px var(--frame), 8px 8px 0 0 var(--shade); }

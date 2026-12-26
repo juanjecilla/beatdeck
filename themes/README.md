@@ -31,6 +31,7 @@ npm run init -- --title "My talk" --author "Your Name" --lang en --theme swiss
 | ![dossier](../docs/media/themes/dossier-thumb.png) | [**dossier**](dossier/) | A typed case file: cream paper with punched holes, typewriter type, boxed forms, typed-dot rules, a red rubber stamp. Best for post-mortems, investigations and history. | paper · night | both | Courier Prime, Special Elite |
 | ![synthwave](../docs/media/themes/synthwave-thumb.png) | [**synthwave**](synthwave/) | A retro-futurist night drive: a violet sky glowing to the horizon, a neon grid floor in perspective, Orbitron capitals with a pink glow; a pastel day twin. Best for music, creative-coding and event-keynote talks. | night · day | both | Orbitron, Exo 2 |
 | ![tonal](../docs/media/themes/tonal-thumb.png) | [**tonal**](tonal/) | Soft tonal surfaces and big rounded containers: no outlines, depth by tone, one teal seed, Roboto Flex; a dark slate twin. Best for product, app, design-system and tooling talks. | day · night | both | Roboto Flex |
+| ![comic](../docs/media/themes/comic-thumb.png) | [**comic**](comic/) | A comic-book page: cream paper with a halftone, thick black outlines, hard offset shadows, Bangers capitals and a red-and-black headline; a noir issue twin. Best for community talks, workshops, games, explainers and anything that should feel fun. | colour · noir | both | Bangers, Comic Neue |
 
 **Room** is what the theme was checked for: `bright` (a lit room, a projector), `dark` (a dark room, a stream) or `both` (a variant for each, key **T**).
 

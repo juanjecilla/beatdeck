@@ -1,0 +1,33 @@
+{
+  "name": "comic",
+  "title": "Comic",
+  "summary": "A comic-book page: cream paper with a halftone, thick black outlines, hard offset shadows, Bangers capitals and a red-and-black headline; or a noir issue in black and red.",
+  "packages": [
+    "@fontsource/bangers",
+    "@fontsource/comic-neue"
+  ],
+  "fonts": [
+    "400 100px Bangers",
+    "400 32px \"Comic Neue\"",
+    "700 32px \"Comic Neue\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["colour", "noir"],
+      "default": "colour"
+    }
+  },
+  "darkVariant": "noir",
+  "room": "both",
+  "tones": {
+    "02": "pow",
+    "07": "sky"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"]
+    ]
+  }
+}
