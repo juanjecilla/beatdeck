@@ -45,6 +45,16 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   masthead rule; day and night, a red banner tone). New font packages, all SIL OFL 1.1: `@fontsource/anton`,
   `@fontsource-variable/archivo`, `@fontsource-variable/jost`, `@fontsource-variable/bricolage-grotesque`,
   `@fontsource-variable/playfair-display` and `@fontsource-variable/source-serif-4`.
+- **Five tech and retro themes**, new looks written for the collection (each with its own README, preview and `theme:check` at 0 failures):
+  **terminal** (a CRT: phosphor text with a glow, scanlines, `[ chips ]`, inverse-video emphasis; green and amber variants, a paper
+  tone), **blueprint** (an engineering drawing: a drafting grid, dimension-line rules, IBM Plex; a blue sheet and a white one, a navy
+  tone), **arcade** (neon pixels on a cabinet or a four-shade handheld LCD: Press Start 2P for statements and labels, Pixelify Sans
+  for numerals; a flash tone), **dossier** (a typed case file: Special Elite, punched holes, a rubber-stamp emphasis; paper and
+  night variants, a manila tone) and **synthwave** (a retro-futurist night drive: a sky that glows to the horizon, a neon grid floor,
+  Orbitron; night and day variants, a magenta tone). New font packages, all SIL OFL 1.1 except Special Elite (Apache-2.0, noted in
+  the README): `@fontsource/vt323`, `@fontsource-variable/ibm-plex-sans`, `@fontsource/ibm-plex-mono`, `@fontsource/press-start-2p`,
+  `@fontsource-variable/pixelify-sans`, `@fontsource/special-elite`, `@fontsource/courier-prime`, `@fontsource-variable/orbitron`
+  and `@fontsource-variable/exo-2`.
 - **`npm run init -- --theme <name>`** takes any theme of the collection (`neutral` and `light` work as before; an unknown name
   stops before anything is deleted and lists the valid ones). It wires the theme module into `deck/index.tsx` (the imports,
   `fonts`, `variants`, `VariantToggle`, `ToneTheme` and a `deck/tones.ts`), sets the page's colour scheme from the theme's room and
