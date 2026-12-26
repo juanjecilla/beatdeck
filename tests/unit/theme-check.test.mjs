@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, nonCssWhitespace, parseColor, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules } from '../../scripts/theme-check.mjs';
@@ -26,9 +26,33 @@ test('parseColor: hex (3/6/8), rgb(), rgba(); anything else is null', () => {
   assert.equal(parseColor('papayawhip'), null);
 });
 
+test('parseColor reads rgb() the way a browser does: mixed separators, a stray comma or slash and `5.` are no colour; exponents and adjacent tokens are (R64)', () => {
+  // Chromium, checked 2026-12-27. The comma syntax takes commas only and one kind of channel; the space syntax takes spaces, any
+  // mix of kinds and `/ alpha`. A value a browser rejects makes `var(--ink)` invalid at computed-value time: the text falls back to
+  // the inherited colour, so reading it as a colour here would pass a contrast the page never shows.
+  for (const bad of [
+    'rgb(1,2/3)', 'rgb(1 2,3)', 'rgb(1,2 3)', 'rgb(1,2,3/0.5)', 'rgb(1 2 3, 0.5)', 'rgb(1 2 3 0.5)', 'rgb(1 / 2 3)', 'rgb(1, 2 , 3 / 4)',
+    'rgb(0%, 0, 0)', 'rgb(0, 0%, 0)', 'rgb(5., 5, 5)', 'rgb(1, 2, 3,)', 'rgb(1 2 3,)', 'rgb(1 2 3 /)', 'rgb(,1,2,3)', 'rgb(1,,2,3)', 'rgb(1 2 3 / 0.5 / 0.5)',
+    'rgb(5px 0 0)', 'rgb(1_0, 0, 0)', 'rgb(1 -x 3)', 'rgb(50 % 0 0)', 'rgb(.5.5 0 0)', 'rgb (1,2,3)', 'rgb(calc(1) 2 3)', 'rgb(1,2,3) )',
+  ]) assert.equal(parseColor(bad), null, bad);
+  assert.deepEqual(parseColor('rgb(1e2, 1, 5)'), { r: 100, g: 1, b: 5, a: 1 });
+  assert.deepEqual(parseColor('RGB(1E+2 0 0)'), { r: 100, g: 0, b: 0, a: 1 });
+  assert.deepEqual(parseColor('rgb(1.5e1 0 0)'), { r: 15, g: 0, b: 0, a: 1 });
+  assert.deepEqual(parseColor('rgb(1e2%, 0%, 0%)'), { r: 255, g: 0, b: 0, a: 1 });
+  assert.deepEqual(parseColor('rgb(0 0 0 / 1e-1)'), { r: 0, g: 0, b: 0, a: 0.1 });
+  assert.deepEqual(parseColor('rgb(0%0% 120%)'), { r: 0, g: 0, b: 255, a: 1 }); // two percentage tokens side by side
+  assert.deepEqual(parseColor('rgb(1-2 3)'), { r: 1, g: 0, b: 3, a: 1 }); // `1` and `-2`
+  assert.deepEqual(parseColor('rgb(1+2 3)'), { r: 1, g: 2, b: 3, a: 1 });
+  assert.deepEqual(parseColor('rgb(0% 0 255)'), { r: 0, g: 0, b: 255, a: 1 }); // the space syntax may mix numbers and percentages
+  assert.deepEqual(parseColor('rgb(0, 0, 0, 50%)'), { r: 0, g: 0, b: 0, a: 0.5 }); // and the comma syntax a percentage alpha
+  assert.deepEqual(parseColor('rgb(0\n0\t0/0.5)'), { r: 0, g: 0, b: 0, a: 0.5 });
+  assert.deepEqual(parseColor('rgb(12.5 0.5 254.5)'), { r: 13, g: 1, b: 255, a: 1 }); // a browser keeps 8 bits per channel, and rounds half up
+  assert.deepEqual(parseColor('rgb(127.4, 127.6, 0.49)'), { r: 127, g: 128, b: 0, a: 1 });
+});
+
 test('parseColor: percentages, the space syntax with alpha, clamping; anything malformed is null', () => {
   const half = parseColor('rgb(50%, 50%, 50%)');
-  assert.deepEqual([half.r, half.g, half.b, half.a], [127.5, 127.5, 127.5, 1]); // a percentage is of 255, not a count
+  assert.deepEqual([half.r, half.g, half.b, half.a], [128, 128, 128, 1]); // a percentage is of 255, not a count; 127.5 paints as 128
   assert.deepEqual(parseColor('rgb(100% 0% 0% / 50%)'), { r: 255, g: 0, b: 0, a: 0.5 });
   assert.deepEqual(parseColor('rgb(0 0 0 / 0.25)'), { r: 0, g: 0, b: 0, a: 0.25 });
   assert.deepEqual(parseColor('rgb(300, -4, 0)'), { r: 255, g: 0, b: 0, a: 1 }); // clamped, like CSS
@@ -178,6 +202,198 @@ test('theme:check says where a stray no-break space is, in a theme folder and in
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+// ── a stylesheet the way a browser's tokenizer reads it (R57–R60) ──────────────────────────────────────────────────
+// Every value below was read from Chromium on 2026-12-27: --ink computed on <html> after a first `:root { --ink: #ffffff; }`
+// (so "#ffffff" means the rule under test did not apply, and "" that it declared an empty value).
+const BASE_INK = ':root { --ink: #ffffff; }';
+const inkAfter = (src) => cascade(rootBlocks(`${BASE_INK} ${src}`), {}).ink;
+
+test('braces and semicolons inside a string or an unquoted url() are text: they start no rule and end no declaration (R57)', () => {
+  for (const src of [
+    '.x { content: "} :root { --ink: #111111 } ."; }',
+    ".x { content: '} :root { --ink: #111111 } .'; }",
+    ':root { content: "; --ink: #111111;"; }',
+    ':root { --x: "} :root { --ink: #111111 } "; }',
+    '.x { background: url(}:root{--ink:#111111}.); }',
+    '@font-face { src: url(x;--ink:#111111.woff2); }',
+  ]) assert.equal(inkAfter(src), '#ffffff', src);
+  // a string goes on after an escaped line break (CRLF is one), and a hex escape takes one space or line break after its digits
+  for (const br of ['\n', '\r\n', '\r', '\f']) assert.equal(inkAfter(`.x { content: "a\\${br}} :root { --ink: #111111 } ."; }`), '#ffffff', JSON.stringify(br));
+  assert.equal(inkAfter('.x { content: "\\41\n} :root { --ink: #111111 } ."; }'), '#ffffff');
+  // the syntax after a string is read: a second :root rule still wins
+  assert.equal(inkAfter('.x { content: "}"; } :root { --ink: #111111; }'), '#111111');
+});
+
+test('a bare carriage return or form feed ends a string like a line feed, so the space after it is not hidden; an escaped CRLF does not end it (R57)', () => {
+  const NB = '\u00A0';
+  for (const br of ['\r', '\f', '\n']) {
+    const src = `:root { --ink: #ffffff; } .x { content: "a${br}} :root { --ink${NB}: #111111 } ."; }`;
+    assert.deepEqual(nonCssWhitespace(src).map((x) => x.code), ['U+00A0'], JSON.stringify(br));
+  }
+  for (const br of ['\n', '\r\n', '\r', '\f']) assert.deepEqual(nonCssWhitespace(`.a { content: "x\\${br}${NB}y"; }`), [], JSON.stringify(br));
+});
+
+test('what a browser recovers from by dropping or cutting something is an error, not a guess; valid text is not (R57)', () => {
+  const cases = [
+    ['a string that a line break ends', '.x { content: "a\n"; }'],
+    ['a string that a line break ends', '.x { content: "a\r"; }'],
+    ['a string that a line break ends', '.x { content: "a\f"; }'],
+    ['a string that is never closed', '.x { content: "never closed'],
+    ['a comment that is never closed', '.x { } /* never closed'],
+    ['a url( that is never closed', '.x { background: url(never-closed'],
+    ['a url() a browser rejects', '.x { background: url(a b); }'],
+    ['a { that is never closed', ':root { --ink: #111111; '],
+    ['a } that closes nothing', '} :root { --ink: #111111; }'],
+    ['a ) that closes nothing', ':root { --ink: #111111 ) ; }'],
+    ['a backslash outside a string', ':root { --in\\6b : #111111; }'],
+  ];
+  for (const [what, src] of cases) {
+    const e = lint({ css: `${good().css}\n${src}` }).errors;
+    assert.ok(e.some((m) => /^demo\.css:2: /.test(m) && m.includes(what)), `${JSON.stringify(src)}: ${e.join(' | ')}`);
+  }
+  // the line is the one where the string starts
+  assert.ok(lint({ css: `${good().css}\n.a { }\n.b { content: "x\n"; }` }).errors.some((m) => m.startsWith('demo.css:3: a string that a line break ends')));
+  for (const src of ['.x { content: "a\\\nb"; }', '.x { content: "a\\\r\nb"; }', ".x { content: '\"'; }", '.x { background: url(x.png); }', '.x { background: url( "a b" ); }', '.x::after { content: "\\{ \\} ( [ /*"; }']) {
+    assert.deepEqual(lint({ css: `${good().css}\n${src}` }).errors, [], JSON.stringify(src));
+  }
+});
+
+/** A temp project holding the real engine sheets and the `good()` theme as themes/demo; `run(...args)` is theme:check in it. */
+function engineProject(fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'bd-themecheck-engine-'));
+  try {
+    mkdirSync(join(dir, 'themes/kit'), { recursive: true });
+    mkdirSync(join(dir, 'themes/demo'));
+    cpSync(join(repo, 'themes/neutral.css'), join(dir, 'themes/neutral.css'));
+    cpSync(join(repo, 'themes/kit/kit.css'), join(dir, 'themes/kit/kit.css'));
+    const g = good();
+    for (const [f, text] of [['theme.json', JSON.stringify(g.manifest)], ['demo.css', g.css], ['index.ts', g.indexTs], ['README.md', g.readme]]) writeFileSync(join(dir, 'themes/demo', f), text);
+    const run = (...a) => spawnSync(process.execPath, [join(repo, 'scripts/theme-check.mjs'), ...a, '--themes-dir', join(dir, 'themes')], { cwd: dir, encoding: 'utf8' });
+    fn({ dir, run, css: g.css });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+test('theme:check scans the engine sheets a theme imports (neutral.css, kit.css), not only the theme: a stray space there is an error that names the file (R58)', () => {
+  const NB = '\u00A0';
+  for (const sheet of ['neutral.css', 'kit/kit.css']) {
+    engineProject(({ dir, run, css }) => {
+      assert.equal(run('demo').status, 0, 'the sheets of the engine are clean');
+      // Chromium: `--op-accent:<U+00A0>#ffffff` keeps the space in the value, which is no colour; read through trim() it is white on the operator ground and passes
+      appendFileSync(join(dir, 'themes', sheet), `\n:root { --op-accent:${NB}#ffffff; }\n`);
+      const bad = run('demo');
+      assert.equal(bad.status, 1, `${sheet}: ${bad.stdout}${bad.stderr}`);
+      assert.match(bad.stdout, new RegExp(`${sheet.split('/').pop().replace('.', '\\.')}:\\d+: U\\+00A0 \\(no-break space\\)`), sheet);
+      writeFileSync(join(dir, 'x.css'), css); // a bare .css file is audited on top of the same sheets
+      const bare = run(join(dir, 'x.css'));
+      assert.equal(bare.status, 1, `${sheet}: ${bare.stdout}${bare.stderr}`);
+      assert.match(bare.stdout, /U\+00A0 \(no-break space\)/);
+    });
+  }
+});
+
+test('a rule inside another rule is no top-level rule, and a stray ; in front of a selector makes a browser drop that rule (R59)', () => {
+  for (const src of [
+    '.x { :root { --ink: #111111; } }', // CSS nesting: `.x :root`, which matches nothing
+    '.x { color: red; :root { --ink: #111111; } }',
+    'a { } ; :root { --ink: #111111; }', // the ; starts the next prelude, which is no selector
+    '@import "a";; :root { --ink: #111111; }',
+  ]) assert.equal(inkAfter(src), '#ffffff', src);
+  // a statement at-rule ends at its own ;, and a string in it hides its own ;
+  assert.equal(inkAfter('@import "a;b"; :root { --ink: #111111; }'), '#111111');
+  assert.equal(inkAfter('@charset "utf-8"; @layer a, b; :root { --ink: #111111; }'), '#111111');
+  // nesting is valid CSS that the checker does not read, so it says so instead of skipping it in silence
+  for (const src of ['.x { :root { --ink: #111111; } }', ':root { &[data-variant=night] { --ink: #111111; } }', ':root { @media print { --ink: #111111; } }']) {
+    assert.ok(lint({ css: `${good().css}\n${src}` }).errors.some((m) => m.includes('a rule inside a rule')), src);
+  }
+  assert.ok(lint({ css: `${good().css}\na { } ; :root { --ink: #111111; }` }).errors.some((m) => m.includes('a ; in front of a selector')));
+});
+
+test('a comment between two tokens separates them: `#1/**/2/**/3` is not the colour #123 (R60)', () => {
+  assert.equal(parseColor(inkAfter(':root { --ink:#1/**/2/**/3 }')), null); // Chromium keeps the text "#1/**/2/**/3"
+  for (const src of [':root { --ink:/* c */ #111111 /* d */; }', ':root { --ink/**/:#111111 }', ':root { --ink:#111111/**/!important; --ink:#222222 }', ':root { --ink: #111111 /* x */ ! /* y */ important; --ink:#222222 }']) {
+    assert.equal(inkAfter(src), '#111111', src); // around a name or a value a comment is just space
+  }
+});
+
+test('a declaration is read as a browser reads it: an empty value is a value, a ; inside ( ) [ ] { } ends nothing, an empty selector drops the rule (R60)', () => {
+  assert.equal(inkAfter(':root { --ink:; }'), ''); // declared, and empty: the earlier #ffffff is gone
+  assert.equal(inkAfter(':root { --x: (a;--ink:#111111); }'), '#ffffff');
+  assert.equal(inkAfter(':root { --x: [a;--ink:#111111]; }'), '#ffffff');
+  assert.equal(inkAfter(':root { --x: {a;b}; --ink: #111111; }'), '#111111');
+  assert.equal(inkAfter(':root, { --ink: #111111; }'), '#ffffff');
+  assert.equal(inkAfter(':root, .x { --ink: #111111; }'), '#111111');
+  assert.equal(inkAfter(':root{\n--ink\n:\n#111111\n}'), '#111111');
+});
+
+test('a comment between colour tokens is a boundary, not nothing: `rgb(0/**/0,0)` has a space and a comma, which is no colour (R64)', () => {
+  assert.equal(parseColor(inkAfter(':root { --ink: rgb(0/**/0,0); }')), null);
+  assert.equal(parseColor(inkAfter(':root { --ink: rgb(0,/**/0,/**/0); }')) !== null, true);
+  assert.deepEqual(parseColor(inkAfter(':root { --ink: rgb(0/**/0/**/0); }')), { r: 0, g: 0, b: 0, a: 1 });
+});
+
+test('`@` starts an at-rule only before a name: after `@"";` or `@1;` a browser has a selector that is invalid, so it drops the next rule (R62)', () => {
+  // Chromium, checked 2026-12-27: `@` + a quote, `:`, a digit, a space, `-` alone or nothing is a delimiter, not an at-keyword
+  for (const src of ['@"";', '@:();', '@1;', '@ x;', '@-;', '@;']) {
+    assert.equal(inkAfter(`${src} :root { --ink: #111111; }`), '#ffffff', src);
+    assert.ok(lint({ css: `${good().css}\n${src} :root { --ink: #111111; }` }).errors.some((m) => m.includes('a ; in front of a selector')), src);
+  }
+  // `@` + a letter, `_`, a non-ASCII letter, `-x` or `--x` is an (unknown) at-rule, and a statement one ends at its ;
+  for (const src of ['@-x;', '@--x;', '@_x;', '@\u00e9;', '@media-x;', '@import "a";']) {
+    assert.equal(inkAfter(`${src} :root { --ink: #111111; }`), '#111111', src);
+    assert.deepEqual(lint({ css: `${good().css}\n${src} :root { --ink: #111111; }` }).errors, [], src);
+  }
+});
+
+test('a custom property value with a ! that is not !important is invalid: a browser drops the declaration and keeps the earlier one (R63)', () => {
+  // Chromium, checked 2026-12-27: a delimiter `!` at the top of a custom property value makes the declaration invalid
+  for (const decl of ['--ink:!', '--ink:#111111 !', '--ink:#111111 !foo', '--ink:#111111 ! important !important', '--ink:#111111 !important !important']) {
+    assert.equal(inkAfter(`:root { ${decl}; }`), '#ffffff', decl);
+    assert.ok(lint({ css: `${good().css}\n:root { ${decl}; }` }).errors.some((m) => m.includes('a ! that is not !important')), decl);
+  }
+  // inside ( ) [ ] { } or a string a ! is data; the flag at the end is not a loose one
+  for (const decl of ['--x: f(!)', '--x: [!]', '--x: {!}', '--x: "!"', "--x: '!'"]) {
+    assert.equal(inkAfter(`:root { ${decl}; --ink: #111111; }`), '#111111', decl);
+    assert.deepEqual(lint({ css: `${good().css}\n:root { ${decl}; }` }).errors, [], decl);
+  }
+  assert.equal(inkAfter(':root { --ink: #111111 ! important; }'), '#111111');
+  assert.equal(inkAfter(':root { --ink:!important; }'), ''); // an empty value, and important
+  assert.equal(inkAfter(':root { --x: !; --ink: #111111; }'), '#111111'); // the declaration after the bad one is still read
+});
+
+test('a selector that names :root inside another selector sets tokens the checker cannot place: an error, not a silent skip (R61)', () => {
+  // each one matches <html> and can change a token that a plain :root rule set: Chromium, checked 2026-12-27
+  for (const sel of [':is(:root, .q)', ':is(:root)', ':where(:root)', 'html:root', '*:root', ':not(.q):root', ':is(.q, :ROOT)', ':is(:root)[data-variant=night]', '.q :root']) {
+    const src = `${sel} { --ink: #111111; }`;
+    assert.deepEqual(unsupportedRootRules(src), [sel], sel);
+    assert.equal(inkAfter(src), '#ffffff', `${sel}: it is not read`);
+    const errors = lint({ css: `${good().css}\n${src}` }).errors;
+    assert.ok(errors.some((m) => m.includes(`\`${sel}\``) && m.includes('cannot place')), `${sel}: ${errors.join(' | ')}`);
+  }
+  assert.deepEqual(unsupportedRootRules('@media print { :is(:root) { --ink: #111111; } }'), ['@media print { :is(:root) }']);
+  // a rule that names no :root, or only names it in a string or as part of a longer name, is about something else; one that sets no custom property sets no token
+  for (const src of ['.q { --ink: #111111; }', '[data-x=":root"] { --ink: #111111; }', ".q[data-x=':root'] { --ink: #111111; }", ':rootx { --ink: #111111; }', ':not(:root-x) { --ink: #111111; }', 'html:root { color: red; }']) {
+    assert.deepEqual(unsupportedRootRules(src), [], src);
+    assert.deepEqual(lint({ css: `${good().css}\n${src}` }).errors, [], src);
+  }
+  assert.deepEqual(unsupportedRootRules(':root[data-x=":root"] { --ink: #111111; }'), []); // a plain :root rule, whatever its attribute value says
+});
+
+test('the engine sheets are held to the same reading: a :root rule the checker cannot place in neutral.css or kit.css is an error that names the file (R61)', () => {
+  for (const sheet of ['neutral.css', 'kit/kit.css']) {
+    engineProject(({ dir, run, css }) => {
+      appendFileSync(join(dir, 'themes', sheet), '\n:is(:root) { --op-accent: #ffffff; }\n');
+      const file = sheet.split('/').pop();
+      const bad = run('demo');
+      assert.equal(bad.status, 1, `${sheet}: ${bad.stdout}${bad.stderr}`);
+      assert.ok(bad.stdout.includes(`${file}: \`:is(:root)\` sets tokens the checker cannot place`), `${sheet}: ${bad.stdout}`);
+      writeFileSync(join(dir, 'x.css'), css);
+      const bare = run(join(dir, 'x.css'));
+      assert.equal(bare.status, 1, `${sheet}: ${bare.stdout}${bare.stderr}`);
+      assert.ok(bare.stdout.includes(`${file}: \`:is(:root)\` sets tokens the checker cannot place`), `${sheet}: ${bare.stdout}`);
+    });
+  }
+});
+
 test('cascade: more conditions win over source order, then later wins', () => {
   const b = rootBlocks(`:root[data-variant='night'][data-tone='sun'] { --a: 3 } :root { --a: 0 } :root[data-tone='sun'] { --a: 1 } :root[data-variant='night'] { --a: 2 }`);
   assert.equal(cascade(b, {}).a, '0');
@@ -278,6 +494,12 @@ const good = () => {
 };
 const lint = (over = {}) => contractLint({ dir: 'x', ...good(), ...over });
 
+test('contrastAudit: a colour a browser rejects is an error that names the token, not a colour read leniently (R64)', () => {
+  for (const ink of ['rgb(1,2/3)', 'rgb(0/**/0,0)', 'rgb(1 2 3 0.5)', 'rgb(5., 5, 5)', 'rgb(0%, 0, 0)']) {
+    const a = contrastAudit(rootBlocks(css(tokens({ ink }))), { variants: {} });
+    assert.ok(a.failures.some((f) => /cannot read ink/.test(f)), ink);
+  }
+});
 test('contrastAudit: a colour with missing channels is an error, never a NaN that passes', () => {
   const a = contrastAudit(rootBlocks(css(tokens({ ink: 'rgb(0)' }))), { variants: {} });
   assert.ok(a.failures.some((f) => /cannot read ink/.test(f)));

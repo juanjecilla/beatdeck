@@ -25,10 +25,13 @@
 //   · --op-accent on the operator UI (#161616), white on --op-accent-strong
 //   · `contrast.pairs` of theme.json: extra [foreground, background] token pairs (a token name or a #hex)
 // `contrast.decorative` lists tokens that are never text (they are reported, not failed).
-// Colours must be hex or rgb()/rgba() (or var(--other), fallbacks included): a token the checker cannot read is an error.
+// Colours must be hex or rgb()/rgba() in the comma syntax or the space syntax, read as a browser reads them (or var(--other), fallbacks
+// included): a token the checker cannot read, or that a browser would reject, is an error.
 // `bg` must be opaque. A translucent --surface, or a background in `contrast.pairs`, is read as sitting on `bg` (panels do).
-// Only top-level `:root` rules are read. `:root[data-x='y']` (quotes optional) is a condition; any other `:root` rule that sets
-// custom properties (`:root.dark`, `:root[data-x]`, a repeated attribute, one inside @media) cannot be placed, so it is an error, never ignored.
+// The CSS (the theme's, and the neutral.css and kit.css under it) is read once, the way a browser's tokenizer reads it (see scanCss).
+// What a browser would recover from by dropping or cutting something is an error, never a guess, and a stylesheet with such a problem is not audited.
+// Only top-level `:root` rules are read. `:root[data-x='y']` (quotes optional) is a condition; any other rule that names `:root` and sets
+// custom properties (`:root.dark`, `:is(:root)`, `:root[data-x]`, a repeated attribute, one inside @media) cannot be placed, so it is an error, never ignored.
 // `!important` on a token is honoured the way the browser does: it beats every normal declaration of that token, whatever its
 // specificity or place, and among important ones specificity and then source order decide.
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
@@ -42,50 +45,239 @@ export const ROLES = ['t-statement', 't-editorial', 't-numeral', 't-meta', 't-ey
 export const ROOMS = ['bright', 'dark', 'both'];
 const OP_GROUND = '#161616'; // the lightest ground of the operator UI (overview, presenter): styles/operator.css
 
-// ── css → token blocks ─────────────────────────────────────────────────────────────────────────────────────────────
-const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@import[^;]*;/g, '');
-
-const BANG = /\s*!\s*important\s*$/i;
-/** The custom properties one rule sets. Inside a rule an `!important` declaration survives a later normal one; at equal priority the later wins. */
-function customProperties(body) {
-  const decls = {};
-  const important = new Set();
-  for (const d of body.matchAll(/--([\w-]+)\s*:\s*([^;]+);?/g)) {
-    const flagged = BANG.test(d[2]);
-    if (important.has(d[1]) && !flagged) continue;
-    decls[d[1]] = d[2].replace(BANG, '').trim();
-    if (flagged) important.add(d[1]);
-  }
-  return { decls, important };
-}
+// ── a stylesheet the way a browser's tokenizer reads it ────────────────────────────────────────────────────────────
+// A regex over CSS is wrong for some input: a `}` or `;` inside a string, a comment between two tokens, a line break that
+// ends a string, a rule written inside another one. So CSS is read in one place, here, and nothing else looks at raw text.
+// The rules follow CSS Syntax Level 3 and were checked against Chromium on 2026-12-27 (tests R57–R60, and a differential fuzz
+// that compares what this reads with getComputedStyle). Where a browser would recover by dropping or cutting something, this
+// reports a problem instead of guessing: a theme is plain CSS, and a stylesheet with a problem is not audited.
+const isSpace = (c) => c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f'; // CSS whitespace, and nothing else
+const isLineBreak = (c) => c === '\n' || c === '\r' || c === '\f'; // CRLF is one line break
+const isHexDigit = (c) => c !== undefined && /^[0-9a-f]$/i.test(c);
+const NAME_CHAR = /[\w\u0080-\uFFFF-]/; // what continues a name: `myurl(` is a function called myurl, not url(
+const UNPRINTABLE = /[\u0000-\u0008\u000B\u000E-\u001F\u007F]/;
+const CLOSES = { ')': '(', ']': '[', '}': '{' };
+const MAX_PROBLEMS = 20;
+const trimCss = (s) => s.replace(/^[ \t\r\n\f]+|[ \t\r\n\f]+$/g, ''); // not trim(): JS also trims U+00A0, which CSS keeps
 
 /**
- * Every style rule of a stylesheet, one entry per selector of a comma list: { selector, decls: { token: value }, important, atRules }.
- * `important` is the set of tokens whose declaration in the rule is `!important` (their value in `decls` has the flag removed).
- * `atRules` are the at-rule preludes the rule sits inside (`@media …`). Rules of an at-rule itself (@font-face) are skipped.
+ * One pass over a stylesheet: { code, text, match, problems, note }.
+ *   code     same length as the input, with every comment blanked to spaces and the inside of every string and unquoted
+ *            url() replaced by `_`. Braces, brackets, parentheses and semicolons left in it are syntax, so structure is read here.
+ *   text     the same, but strings and urls keep their characters: selectors and values are cut out of it.
+ *   match    for each ( [ { and its closer, the index of the other one (-1 elsewhere). A bracket that has no partner is blanked to `_` in `code`.
+ *   problems { at, line, message }: a comment, string, url( or bracket that is never closed, a line break that ends a string,
+ *            a backslash outside a string, a closer that closes nothing. (parseSheet adds the ones about rules.)
+ * Strings end at their quote, at the end of the file, or at an unescaped line break (LF, CR or FF), which is then read as syntax again.
+ * A backslash followed by a line break (CRLF is one) goes on to the next line; a hex escape takes up to six digits and one space.
  */
-function styleRules(css) {
-  const out = [];
-  const open = []; // the blocks being read: { prelude, body }
-  let buf = '';
-  for (const ch of strip(css)) {
-    if (ch === '{') {
-      const cut = buf.lastIndexOf(';');
-      if (open.length && cut >= 0) open[open.length - 1].body += buf.slice(0, cut + 1);
-      open.push({ prelude: buf.slice(cut + 1).trim(), body: '' });
-      buf = '';
-    } else if (ch === '}') {
-      const block = open.pop();
-      if (block) block.body += buf;
-      buf = '';
-      if (!block || block.prelude.startsWith('@')) continue;
-      const { decls, important } = customProperties(block.body);
-      const atRules = open.map((b) => b.prelude).filter((p) => p.startsWith('@'));
-      for (const selector of block.prelude.split(',').map((x) => x.trim())) out.push({ selector, decls, important, atRules });
-    } else buf += ch;
+export function scanCss(css) {
+  const n = css.length;
+  const code = new Array(n);
+  const text = new Array(n);
+  const match = new Int32Array(n).fill(-1);
+  const problems = [];
+  const stack = [];
+  const lineAt = (at) => { let line = 1; for (let k = 0; k < at; k++) if (css.charCodeAt(k) === 10) line++; return line; };
+  const note = (at, message) => { if (problems.length < MAX_PROBLEMS) problems.push({ at, line: lineAt(at), message }); };
+  const keep = (from, to) => { for (let k = from; k < to; k++) code[k] = text[k] = css[k]; };
+  const blank = (from, to) => { for (let k = from; k < to; k++) code[k] = text[k] = css[k] === '\n' ? '\n' : ' '; };
+  const mask = (from, to) => { for (let k = from; k < to; k++) { text[k] = css[k]; code[k] = css[k] === '\n' ? '\n' : '_'; } };
+
+  /** A string from its opening quote; returns where reading goes on. */
+  const string = (start) => {
+    const quote = css[start];
+    let k = start + 1;
+    let closed = false;
+    while (k < n) {
+      const c = css[k];
+      if (c === quote) { closed = true; break; }
+      if (isLineBreak(c)) break; // a bad string: the line break is not part of it, and what follows is syntax
+      if (c !== '\\') { k++; continue; }
+      const next = css[k + 1];
+      if (next === undefined) k++;
+      else if (next === '\r' && css[k + 2] === '\n') k += 3;
+      else if (isHexDigit(next)) {
+        let m = k + 1;
+        for (let d = 0; d < 6 && isHexDigit(css[m]); d++) m++;
+        if (css[m] === '\r' && css[m + 1] === '\n') m += 2; else if (isSpace(css[m])) m++;
+        k = m;
+      } else k += 2; // an escaped character, a line break included
+    }
+    const end = Math.min(k, n);
+    code[start] = text[start] = quote;
+    mask(start + 1, end);
+    if (closed) { code[k] = text[k] = quote; return k + 1; }
+    note(start, k < n
+      ? 'a string that a line break ends: CSS starts over at the line break, so the rest is read as syntax (close the string, or escape the line break with \\)'
+      : 'a string that is never closed: it runs to the end of the file (add the closing quote)');
+    return end;
+  };
+
+  /** `url(` at `start`: a quoted argument is an ordinary function, an unquoted one is a single token that swallows { } ; whole. */
+  const url = (start) => {
+    let j = start + 4;
+    while (j < n && isSpace(css[j])) j++;
+    if (css[j] === '"' || css[j] === "'") { keep(start, start + 4); stack.push({ ch: '(', at: start + 3 }); return start + 4; }
+    let bad = false;
+    let k = j;
+    while (k < n && css[k] !== ')') {
+      const c = css[k];
+      if (c === '\\') { if (k + 1 >= n || isLineBreak(css[k + 1])) { bad = true; k++; } else k += 2; continue; }
+      if (isSpace(c)) { let m = k; while (m < n && isSpace(css[m])) m++; if (css[m] !== ')') bad = true; k = m; continue; }
+      if (c === '"' || c === "'" || c === '(' || UNPRINTABLE.test(c)) bad = true;
+      k++;
+    }
+    const end = k < n ? k + 1 : n;
+    keep(start, start + 3);
+    mask(start + 3, end);
+    if (k >= n) note(start, 'a url( that is never closed: it runs to the end of the file (add the closing parenthesis)');
+    else if (bad) note(start, 'a url() a browser rejects: an unquoted url holds no space, quote or ( inside (quote it)');
+    return end;
+  };
+
+  let i = 0;
+  while (i < n) {
+    const c = css[i];
+    if (c === '/' && css[i + 1] === '*') {
+      const close = css.indexOf('*/', i + 2);
+      if (close < 0) note(i, 'a comment that is never closed: everything after it is part of it (add */)');
+      const stop = close < 0 ? n : close + 2;
+      blank(i, stop);
+      i = stop;
+    } else if (c === '"' || c === "'") i = string(i);
+    else if ((c === 'u' || c === 'U') && /^url\(/i.test(css.slice(i, i + 4)) && !(i > 0 && NAME_CHAR.test(css[i - 1]))) i = url(i);
+    else if (c === '\\') {
+      note(i, 'a backslash outside a string (an escape in a name or selector): the checker does not read those, and a theme needs none');
+      code[i] = '_'; text[i] = c;
+      if (i + 1 < n && !isLineBreak(css[i + 1])) { code[i + 1] = '_'; text[i + 1] = css[i + 1]; i += 2; } else i++;
+    } else if (c === '(' || c === '[' || c === '{') { stack.push({ ch: c, at: i }); code[i] = text[i] = c; i++; }
+    else if (c === ')' || c === ']' || c === '}') {
+      const top = stack[stack.length - 1];
+      if (top && top.ch === CLOSES[c]) { stack.pop(); match[top.at] = i; match[i] = top.at; code[i] = text[i] = c; }
+      else { note(i, `a ${c} that closes nothing: remove it`); code[i] = '_'; text[i] = c; }
+      i++;
+    } else { code[i] = text[i] = c; i++; }
   }
-  return out;
+  for (const open of stack) { note(open.at, `a ${open.ch} that is never closed: add its ${{ '(': ')', '[': ']', '{': '}' }[open.ch]}`); code[open.at] = '_'; }
+  problems.sort((a, b) => a.at - b.at);
+  return { code: code.join(''), text: text.join(''), match, problems, note };
 }
+
+/** The comment-free, string-free skeleton of a stylesheet (see scanCss). */
+const strip = (css) => scanCss(css).code;
+
+const BANG = /[ \t\r\n\f]*![ \t\r\n\f]*important[ \t\r\n\f]*$/i;
+/** `@` starts an at-rule only when a name follows: `@media`, `@-x`, `@--x`, `@_x`. After `@"";` or `@1;` it is a delimiter and the rest is a selector. */
+const startsName = (code, at) => /^(?:-?[A-Za-z_\u0080-\uFFFF]|--)/.test(code.slice(at, at + 2));
+
+/**
+ * Every style rule of a stylesheet, one entry per selector of a comma list: { selector, decls: { token: value }, important, atRules },
+ * and the problems found on the way. `important` is the set of tokens whose declaration in the rule is `!important` (their value
+ * in `decls` has the flag removed). `atRules` are the at-rule preludes the rule sits inside (`@media …`).
+ * What a browser does is followed, not guessed:
+ *   · a statement at-rule (@import, @charset, @layer a, b;) ends at its `;` and is not a rule; CDO and CDC (`<!--`, `-->`) between the rules of the sheet are dropped
+ *   · at the top of the sheet a `;` that is not ending an at-rule is part of the next selector, which the browser then drops: a problem, and that rule is not read
+ *   · a comma list with an empty selector (`:root, { }`) is dropped whole: a problem, and not read
+ *   · a rule inside a style rule (CSS nesting) means `.outer .inner`, never a top-level rule: a problem, and not read
+ *   · a custom property's value ends at the first `;` outside ( ) [ ] { }; braces in it are data, and an empty value (`--x:;`) is a value
+ *   · a rule inside an at-rule is read (rootBlocks and unsupportedRootRules decide what to do with it); items in an at-rule's body that end in `;` are declarations
+ * When there are problems the rules are what could be read; callers report the problems and do not audit them.
+ */
+export function parseSheet(css) {
+  const sc = scanCss(css);
+  const { code, text, match } = sc;
+  const rules = [];
+  const skipSpace = (from, to) => { let k = from; while (k < to && isSpace(code[k])) k++; return k; };
+
+  /** The `!` delimiters at the top level of a value (not inside ( ) [ ] { } or a string) between `from` and `to`: only a trailing `!important` is allowed in one. */
+  const looseBangs = (from, to) => {
+    let count = 0;
+    for (let k = from; k < to; k++) {
+      const c = code[k];
+      if (c === '(' || c === '[' || c === '{') k = match[k];
+      else if (c === '!') count++;
+    }
+    return count;
+  };
+
+  /** The custom properties set in the body of a style rule, between `from` and `to`. */
+  const readDeclarations = (from, to) => {
+    const decls = {};
+    const important = new Set();
+    let i = from;
+    for (;;) {
+      i = skipSpace(i, to);
+      if (i >= to) break;
+      if (code[i] === ';') { i++; continue; }
+      const custom = code.startsWith('--', i);
+      let k = i;
+      let block = -1;
+      while (k < to && code[k] !== ';') {
+        const c = code[k];
+        if (c === '(' || c === '[' || (c === '{' && custom)) k = match[k] + 1;
+        else if (c === '{') { block = k; break; }
+        else k++;
+      }
+      if (block >= 0) { sc.note(i, 'a rule inside a rule (CSS nesting): the checker reads top-level rules only, so write it at the top level'); i = match[block] + 1; continue; }
+      const name = custom ? /^--([\w-]+)[ \t\r\n\f]*:/.exec(code.slice(i, k)) : null;
+      if (name) {
+        const from = i + name[0].length;
+        const value = trimCss(text.slice(from, k));
+        const flagged = BANG.test(value);
+        if (looseBangs(from, k) > (flagged ? 1 : 0)) sc.note(i, `--${name[1]} holds a ! that is not !important: a browser drops the whole declaration (remove the !)`);
+        else if (!(important.has(name[1]) && !flagged)) { decls[name[1]] = trimCss(value.replace(BANG, '')); if (flagged) important.add(name[1]); }
+      }
+      i = k + 1;
+    }
+    return { decls, important };
+  };
+
+  /** The items between `from` and `to`: the sheet itself, or (nested) the body of an at-rule. */
+  const walk = (from, to, nested, atRules) => {
+    let i = from;
+    for (;;) {
+      i = skipSpace(i, to);
+      if (i >= to) return;
+      if (!nested && code.startsWith('<!--', i)) { i += 4; continue; }
+      if (!nested && code.startsWith('-->', i)) { i += 3; continue; }
+      const atRule = code[i] === '@' && startsName(code, i + 1);
+      let k = i;
+      let block = -1;
+      let stray = false;
+      while (k < to) {
+        const c = code[k];
+        if (c === '(' || c === '[') { k = match[k] + 1; continue; }
+        if (c === '{') { block = k; break; }
+        if (c === ';') { if (atRule || nested) break; stray = true; }
+        k++;
+      }
+      if (atRule) {
+        if (block >= 0) { walk(block + 1, match[block], true, [...atRules, text.slice(i, block).replace(/\s+/g, ' ').trim()]); i = match[block] + 1; }
+        else i = k + 1;
+        continue;
+      }
+      if (block < 0) { i = k + 1; continue; } // a declaration in an at-rule's body, or what is left at the end of the sheet
+      const next = match[block] + 1;
+      if (stray) { sc.note(i, 'a ; in front of a selector: a browser takes it as part of the selector and drops the rule (remove the ;)'); i = next; continue; }
+      const selectors = [];
+      let part = i;
+      for (let s = i; s <= block; s++) {
+        if (s === block || code[s] === ',') { selectors.push(trimCss(text.slice(part, s))); part = s + 1; }
+        else if (code[s] === '(' || code[s] === '[') s = match[s];
+      }
+      if (selectors.some((x) => !x)) { sc.note(i, 'an empty selector in a list: a browser drops the whole rule (remove the extra comma)'); i = next; continue; }
+      const { decls, important } = readDeclarations(block + 1, match[block]);
+      for (const selector of selectors) rules.push({ selector, decls, important, atRules });
+      i = next;
+    }
+  };
+  walk(0, code.length, false, []);
+  sc.problems.sort((a, b) => a.at - b.at);
+  return { rules, problems: sc.problems };
+}
+
+const styleRules = (css) => parseSheet(css).rules;
 
 const ROOT = /^:root(?![\w-])/i; // a pseudo-class name is case-insensitive: :ROOT is :root
 /**
@@ -126,15 +318,26 @@ export function rootBlocks(css, fileOrder = 0) {
   return blocks;
 }
 
+/** A selector that names `:root` somewhere: `:is(:root)`, `html:root`, `:not(.q):root`. Not `:rootx`, and not `:root` inside a string. */
+const NAMES_ROOT = /:root(?![\w-])/i;
+const withoutStrings = (selector) => selector.replace(/"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'/g, '""');
+
 /**
- * `:root` rules that set custom properties but that `rootBlocks` cannot place: reading them as "always" or "never" would make
- * the contrast check say something untrue, so they are errors. Returns the selectors, with their at-rule when there is one.
+ * Rules that set custom properties on a selector naming `:root` that `rootBlocks` cannot place: `:root.dark`, `:root[data-x]`,
+ * `:is(:root, .q)`, `html:root`, a plain `:root` inside an at-rule. Each can change a token on <html> that the audit read from a
+ * plain `:root` rule, and reading it as "always" or "never" would make the contrast check say something untrue, so they are
+ * errors. Returns the selectors, with their at-rule when there is one.
+ * (A selector that matches <html> without naming `:root`, `html[data-variant=…]` or `*`, is not found here: it is the business
+ * of the literal-override lint, which looks at every selector that is not plain `:root`.)
  */
 export function unsupportedRootRules(css) {
   return styleRules(css)
-    .filter((r) => ROOT.test(r.selector) && Object.keys(r.decls).length && (rootConds(r.selector) === null || r.atRules.length))
+    .filter((r) => NAMES_ROOT.test(withoutStrings(r.selector)) && Object.keys(r.decls).length && (!rootConds(r.selector) || r.atRules.length))
     .map((r) => (r.atRules.length ? `${r.atRules.join(' ')} { ${r.selector} }` : r.selector));
 }
+
+/** The errors for unsupportedRootRules, each starting with the file it is in (`demo.css: …`). */
+const unplacedErrors = (file, css) => unsupportedRootRules(css).map((sel) => `${file}: \`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] (each attribute once) at the top level`);
 
 /** The tokens the browser would compute on <html> carrying `attrs`: `!important` first, then specificity, then source order. */
 export function cascade(blocks, attrs) {
@@ -148,14 +351,36 @@ export function cascade(blocks, attrs) {
 
 // ── colour maths ───────────────────────────────────────────────────────────────────────────────────────────────────
 /** One rgb() channel: a number, or a percentage of `scale` (255 for r g b, 1 for alpha), clamped like CSS does; NaN if it is neither. */
-const channel = (s, scale) => {
-  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)%?$/.test(s)) return NaN;
-  const v = s.endsWith('%') ? (parseFloat(s) / 100) * scale : parseFloat(s);
-  return Math.min(scale, Math.max(0, v));
-};
-/** #rgb / #rrggbb / #rrggbbaa / rgb() / rgba() (numbers or percentages, comma or space syntax) → { r, g, b, a }, or null. */
+const clamp = (v, scale) => Math.min(scale, Math.max(0, v));
+const COLOR_NUMBER = /[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/y; // a CSS <number>: `5.` is not one, `1e2` is
+const STARTS_NAME = /^(?:-[A-Za-z_\u0080-\uFFFF-]|[A-Za-z_\u0080-\uFFFF])/; // what makes a number a dimension: 5px, 1e, 1_0
+/** The inside of rgb( ) cut the way the tokenizer cuts it: [{ k: 'n' | 'p' | ',' | '/', v }], or null at anything else (a name, a unit, a bracket). */
+function colorArgs(src) {
+  const out = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (isSpace(c)) { i++; continue; } // a comment was blanked to spaces: it separates tokens, like whitespace does
+    if (c === ',' || c === '/') { out.push({ k: c }); i++; continue; }
+    COLOR_NUMBER.lastIndex = i;
+    const m = COLOR_NUMBER.exec(src);
+    if (!m) return null;
+    i += m[0].length;
+    if (STARTS_NAME.test(src.slice(i, i + 2))) return null;
+    if (src[i] === '%') { out.push({ k: 'p', v: parseFloat(m[0]) }); i++; } else out.push({ k: 'n', v: parseFloat(m[0]) });
+  }
+  return out;
+}
+/**
+ * #rgb / #rgba / #rrggbb / #rrggbbaa / rgb() / rgba() → { r, g, b, a }, or null for anything a browser would not read as a colour.
+ * rgb() and rgba() are one function with two syntaxes (checked in Chromium on 2026-12-27):
+ *   comma:  `n, n, n` or `p, p, p`, then an optional `, alpha`: all three channels numbers or all percentages
+ *   space:  `v v v`, then an optional `/ alpha`: any mix of numbers and percentages
+ * Mixing the two (`rgb(1 2, 3)`, `rgb(1, 2, 3 / 0.5)`), a missing or extra separator, or a `none` is no colour. Channels clamp to 0–255 and round to
+ * a whole number, as the browser paints them (`50%` is 128), and alpha clamps to 0–1.
+ */
 export function parseColor(v) {
-  v = v.trim();
+  v = trimCss(v);
   let m = v.match(/^#([0-9a-f]{3,8})$/i);
   if (m) {
     let h = m[1];
@@ -163,15 +388,17 @@ export function parseColor(v) {
     if (h.length !== 6 && h.length !== 8) return null;
     return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1 };
   }
-  m = v.match(/^rgba?\(([^()]+)\)$/i);
-  if (m) {
-    const parts = m[1].split(/[\s,/]+/).filter(Boolean);
-    if (parts.length !== 3 && parts.length !== 4) return null;
-    const [r, g, b] = parts.slice(0, 3).map((p) => channel(p, 255));
-    const a = parts.length === 4 ? channel(parts[3], 1) : 1;
-    return [r, g, b, a].every(Number.isFinite) ? { r, g, b, a } : null;
-  }
-  return null;
+  m = v.match(/^rgba?\(([^]*)\)$/i);
+  if (!m) return null;
+  const args = colorArgs(m[1]);
+  if (!args) return null;
+  const shape = args.map((t) => t.k).join('');
+  const comma = /^[np],[np],[np](?:,[np])?$/.test(shape) && shape[0] === shape[2] && shape[2] === shape[4];
+  if (!comma && !/^[np][np][np](?:\/[np])?$/.test(shape)) return null;
+  const values = args.filter((t) => t.k === 'n' || t.k === 'p');
+  const [r, g, b] = values.slice(0, 3).map((t) => Math.round(clamp(t.k === 'p' ? (t.v / 100) * 255 : t.v, 255))); // a browser keeps 8 bits per channel
+  const alpha = values[3];
+  return { r, g, b, a: alpha ? clamp(alpha.k === 'p' ? alpha.v / 100 : alpha.v, 1) : 1 };
 }
 const over = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
 const lum = ({ r, g, b }) => [r, g, b].map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
@@ -216,11 +443,10 @@ export function resolveVars(value, tokens, depth = 0) {
  */
 const NON_CSS_SPACE = /[\u000B\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/g;
 const SPACE_NAMES = { '\u000B': 'vertical tab', '\u00A0': 'no-break space', '\u2028': 'line separator', '\u2029': 'paragraph separator', '\u202F': 'narrow no-break space', '\u3000': 'ideographic space', '\uFEFF': 'byte-order mark' };
-const COMMENT_OR_STRING = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'/g;
 
-/** Those characters in `css`, outside strings and comments, one entry per character: { code: 'U+00A0', name, line (the first), count }. */
+/** Those characters in `css`, outside strings, urls and comments, one entry per character: { code: 'U+00A0', name, line (the first), count }. */
 export function nonCssWhitespace(css) {
-  const text = css.replace(COMMENT_OR_STRING, (m) => m.replace(/[^\n]/g, ' ')); // a string or comment keeps its lines and loses its characters
+  const { code: text } = scanCss(css); // strings, urls and comments keep their lines and lose their characters
   const found = new Map();
   for (const m of text.matchAll(NON_CSS_SPACE)) {
     if (m.index === 0 && m[0] === '\uFEFF') continue; // a byte-order mark at the very start is dropped when a stylesheet is decoded (PostCSS does too)
@@ -233,6 +459,19 @@ export function nonCssWhitespace(css) {
 }
 /** The error for one entry of nonCssWhitespace; `file` starts the message (demo.css). */
 const spaceError = (file, x) => `${file}:${x.line}: ${x.code} (${x.name}) outside a string or comment${x.count > 1 ? `, ${x.count} times` : ''}: CSS does not read it as a space, so it joins the name or value next to it (usually a paste accident): use a normal space`;
+
+/**
+ * Everything wrong with how a stylesheet is written, as messages that start with `file:line:`. `structural` is true when the
+ * rules could not be read the way a browser reads them (a string or bracket left open, a rule inside a rule…): what the
+ * stylesheet says is then not known, so nothing that depends on it is checked.
+ */
+export function cssProblems(file, css) {
+  const sheet = parseSheet(css);
+  return {
+    structural: sheet.problems.length > 0,
+    errors: [...sheet.problems.map((p) => `${file}:${p.line}: ${p.message}`), ...nonCssWhitespace(css).map((x) => spaceError(file, x))],
+  };
+}
 
 // ── the audit ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** A variant entry as defineDeck takes it, with at least one value. A malformed one is contractLint's error, never an exception here. */
@@ -334,18 +573,22 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
     if (!pairsOk || !decorativeOk) auditable = false;
   }
 
-  for (const sel of unsupportedRootRules(css)) errors.push(`${name}.css: \`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] (each attribute once) at the top level`);
-  for (const x of nonCssWhitespace(css)) errors.push(spaceError(`${name}.css`, x));
-  const blocks = rootBlocks(css);
-  const base = new Set(blocks.filter((b) => !Object.keys(b.conds).length).flatMap((b) => Object.keys(b.decls)));
-  for (const k of [...BASE_TOKENS, ...CODE_TOKENS]) need(base.has(k), `${name}.css: --${k} is not declared in a plain :root rule (a theme sets every base and code token itself)`);
-  for (const r of ROLES) need(new RegExp(`\\.${r}\\b`).test(strip(css)), `${name}.css: the type role .${r} is not defined`);
+  const written = cssProblems(`${name}.css`, css);
+  errors.push(...written.errors);
+  if (written.structural) auditable = false; // what the rules say is not known, so the checks below would only repeat the damage
+  else {
+    errors.push(...unplacedErrors(`${name}.css`, css));
+    const blocks = rootBlocks(css);
+    const base = new Set(blocks.filter((b) => !Object.keys(b.conds).length).flatMap((b) => Object.keys(b.decls)));
+    for (const k of [...BASE_TOKENS, ...CODE_TOKENS]) need(base.has(k), `${name}.css: --${k} is not declared in a plain :root rule (a theme sets every base and code token itself)`);
+    for (const r of ROLES) need(new RegExp(`\\.${r}\\b`).test(strip(css)), `${name}.css: the type role .${r} is not defined`);
 
-  for (const v of Object.values(variantsOk ? manifest.variants : {}).filter(isVariant)) for (const val of v.values) {
-    if (val === v.default) continue;
-    need(blocks.some((b) => b.conds[attrKey(v)] === val), `${name}.css: no :root[${v.attr}='${val}'] rule: the variant "${val}" changes nothing`);
+    for (const v of Object.values(variantsOk ? manifest.variants : {}).filter(isVariant)) for (const val of v.values) {
+      if (val === v.default) continue;
+      need(blocks.some((b) => b.conds[attrKey(v)] === val), `${name}.css: no :root[${v.attr}='${val}'] rule: the variant "${val}" changes nothing`);
+    }
+    if (manifest.tones) need(blocks.some((b) => b.conds['data-tone']), `${name}.css: theme.json says "tones": true but no :root[data-tone='…'] rule exists`);
   }
-  if (manifest.tones) need(blocks.some((b) => b.conds['data-tone']), `${name}.css: theme.json says "tones": true but no :root[data-tone='…'] rule exists`);
 
   need(/import\s+['"]\.\.\/neutral\.css['"]/.test(indexTs) && /import\s+['"]\.\.\/kit\/kit\.css['"]/.test(indexTs) && indexTs.indexOf('neutral.css') < indexTs.indexOf('kit.css') && indexTs.indexOf('kit.css') < indexTs.indexOf(`./${name}.css`),
     `index.ts: must import ../neutral.css, then ../kit/kit.css, then ./${name}.css, in that order`);
@@ -379,32 +622,49 @@ function checkThemeFiles(name, themesDir, repo) {
   const lint = contractLint({ dir, name, manifest, css, indexTs: read('index.ts') ?? '', readme: read('README.md'), repoDeps: deps, previews });
   out.errors.push(...lint.errors);
   out.warnings.push(...lint.warnings);
-  if (!lint.auditable) { out.warnings.push('contrast not checked: fix the theme.json errors above first'); return out; }
-  const blocks = [
-    ...rootBlocks(readFileSync(join(themesDir, 'neutral.css'), 'utf8'), 0),
-    ...(existsSync(join(themesDir, 'kit/kit.css')) ? rootBlocks(readFileSync(join(themesDir, 'kit/kit.css'), 'utf8'), 1) : []),
-    ...rootBlocks(css, 2),
-  ];
-  const a = contrastAudit(blocks, manifest);
+  const engine = engineSheets(themesDir);
+  out.errors.push(...engine.errors);
+  if (!lint.auditable || engine.structural) { out.warnings.push('contrast not checked: fix the errors above first'); return out; }
+  const a = contrastAudit([...engine.blocks, ...rootBlocks(css, 2)], manifest);
   out.errors.push(...a.failures.map((f) => `contrast ${f}`));
   Object.assign(out, { notes: a.notes, checked: a.checked, looks: a.looks, tones: a.tones });
   return out;
 }
 
+/**
+ * What every theme builds on: themes/neutral.css (required) and themes/kit/kit.css. They are read the way the theme is: a stray
+ * space or an unclosed string there changes a token the theme never wrote, so their problems are reported, naming the file.
+ * { blocks (rootBlocks, in cascade order), errors, structural }
+ */
+function engineSheets(themesDir) {
+  const out = { blocks: [], errors: [], structural: false };
+  for (const [order, file, path] of [[0, 'neutral.css', join(themesDir, 'neutral.css')], [1, 'kit.css', join(themesDir, 'kit/kit.css')]]) {
+    if (order === 1 && !existsSync(path)) continue;
+    const css = readFileSync(path, 'utf8');
+    const written = cssProblems(file, css);
+    out.errors.push(...written.errors);
+    out.structural ||= written.structural;
+    if (!written.structural) out.errors.push(...unplacedErrors(file, css));
+    out.blocks.push(...rootBlocks(css, order));
+  }
+  return out;
+}
+
 function checkCssFile(file, themesDir) {
   const css = readFileSync(file, 'utf8');
+  const label = basename(file);
+  const written = cssProblems(label, css);
+  const engine = engineSheets(themesDir);
+  const out = { name: label, errors: [...written.errors, ...engine.errors], warnings: [], notes: [], checked: 0, looks: 0, tones: 0 };
+  if (written.structural || engine.structural) { out.warnings.push('contrast not checked: fix the errors above first'); return out; }
   const attrs = new Map();
   for (const b of rootBlocks(css)) for (const [k, v] of Object.entries(b.conds)) if (k !== 'data-tone') attrs.set(k, [...(attrs.get(k) ?? []), v]);
   const variants = Object.fromEntries([...attrs].map(([attr, vals]) => [attr, { attr, values: ['(none)', ...new Set(vals)], default: '(none)' }]));
-  const blocks = [
-    ...rootBlocks(readFileSync(join(themesDir, 'neutral.css'), 'utf8'), 0),
-    ...(existsSync(join(themesDir, 'kit/kit.css')) ? rootBlocks(readFileSync(join(themesDir, 'kit/kit.css'), 'utf8'), 1) : []),
-    ...rootBlocks(css, 2),
-  ];
-  const a = contrastAudit(blocks, { variants });
-  const unplaced = unsupportedRootRules(css).map((sel) => `\`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] (each attribute once) at the top level`);
-  const spaces = nonCssWhitespace(css).map((x) => spaceError(basename(file), x));
-  return { name: basename(file), errors: [...unplaced, ...spaces, ...a.failures.map((f) => `contrast ${f}`)], warnings: [], notes: a.notes, checked: a.checked, looks: a.looks, tones: a.tones };
+  const a = contrastAudit([...engine.blocks, ...rootBlocks(css, 2)], { variants });
+  const unplaced = unplacedErrors(label, css);
+  out.errors = [...unplaced, ...out.errors, ...a.failures.map((f) => `contrast ${f}`)];
+  Object.assign(out, { notes: a.notes, checked: a.checked, looks: a.looks, tones: a.tones });
+  return out;
 }
 
 function main(argv) {
