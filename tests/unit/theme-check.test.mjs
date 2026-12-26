@@ -820,6 +820,14 @@ test('literalTextColors: a commented-out declaration is not a declaration; a bra
   assert.deepEqual(literalTextColors('.label { color: #fff /* decorative */; }'), [], '/* decorative */ before the semicolon opts out too');
   assert.deepEqual(literalTextColors('.label { color: #fff; /* a note */ }').map((f) => f.selector), ['.label']);
 });
+
+test('literalTextColors: the property name and :root ignore case, like in a browser', () => {
+  assert.deepEqual(literalTextColors('.a { COLOR: #ffffff; } .b { Color : red }').map((f) => f.value), ['#ffffff', 'red']);
+  assert.deepEqual(literalTextColors('.a { COLOR: VAR(--ink); } .b { Color: Inherit }'), []); // keywords and function names ignore case too
+  assert.deepEqual(literalTextColors(':ROOT { color: #fff } :Root[data-variant=night] { COLOR: #000 }'), []); // :root rules are not judged here
+  assert.deepEqual(literalTextColors('.a:ROOT { color: #fff }').map((f) => f.selector), ['.a:ROOT']); // only a selector that IS :root is exempt
+  assert.deepEqual(literalTextColors('.a { --COLOR: #fff; background-COLOR: #fff }'), []); // a longer name is not `color`
+});
 test('contractLint: a darkVariant in theme.json needs `export const darkVariant` in index.ts (init imports it)', () => {
   const g = good();
   const manifest = { ...g.manifest, darkVariant: 'night' };

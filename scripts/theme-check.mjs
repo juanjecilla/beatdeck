@@ -556,7 +556,7 @@ export function contrastAudit(blocks, manifest) {
 }
 
 // ── literal text colours ─────────────────────────────────────────────────────────────────────────────────────────────
-const ROOT_ONLY = /^:root(?:\[[^\]]+\])*(?:\s*,\s*:root(?:\[[^\]]+\])*)*$/;
+const ROOT_ONLY = /^:root(?:\[[^\]]+\])*(?:\s*,\s*:root(?:\[[^\]]+\])*)*$/i; // :ROOT is :root
 /** What a text colour outside :root may be: a token, or a keyword that adds no colour of its own (it follows the parent's). */
 const TOKEN_OR_INHERITED = /^(?:var\(|inherit\b|currentcolor\b|unset\b)/i;
 const DECORATIVE_MARK = '\u0000';
@@ -566,6 +566,7 @@ const DECORATIVE_MARK = '\u0000';
  * text colour (a hex, a named colour, rgb(), color-mix()…) would escape it). `inherit`, `currentColor` and `unset` add no
  * colour of their own and pass. `/* decorative *\/` right after the declaration, or before its `;`, opts it out.
  * Comments are read first: a commented-out declaration is not one, and a brace in a comment is not a rule.
+ * The property name and `:root` ignore case, as they do in a browser (`COLOR: #fff` is a text colour, `:ROOT` is `:root`).
  */
 export function literalTextColors(css) {
   const out = [];
@@ -573,7 +574,7 @@ export function literalTextColors(css) {
   for (const m of clean.matchAll(/([^{}@]+?)\s*{([^{}]*)}/g)) {
     const selector = m[1].replace(/\s+/g, ' ').trim();
     if (!selector || ROOT_ONLY.test(selector)) continue;
-    for (const d of m[2].matchAll(/(?<![\w-])color\s*:\s*([^;}]+?)\s*(;|$)\s*(\u0000)?/g)) {
+    for (const d of m[2].matchAll(/(?<![\w-])color\s*:\s*([^;}]+?)\s*(;|$)\s*(\u0000)?/gi)) {
       const decorative = !!d[3] || d[1].includes(DECORATIVE_MARK);
       const value = d[1].replace(DECORATIVE_MARK, '').trim();
       if (!TOKEN_OR_INHERITED.test(value) && !decorative) out.push({ selector, value });
