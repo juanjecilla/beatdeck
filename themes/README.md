@@ -76,10 +76,11 @@ export default defineDeck({ id: 'my-talk', title: '…', lang: 'en', scenes: SCE
 - **Tokens.** Every base token (`--bg --surface --ink --ink-2 --ink-3 --hair --hair-strong --accent --accent-strong --ok --warning --fault --font-sans --font-mono`) and every code token (`--code-bg --code-plain` and `--code-kw str num com doc dtag ann fn type prop tag attr flag var err`) in a plain `:root` rule, so a theme never inherits a colour it did not choose. Colours are hex or `rgba()`, so the check is exact.
 - **Type roles.** `.t-statement .t-editorial .t-numeral .t-meta .t-eyebrow`, defined.
 - **Variants.** At most one axis, named `look`, on `data-variant`. Every non-default value has a `:root[data-variant='…']` rule that changes something.
-- **Tones.** `"tones": false`, or a map of gallery scene ids to tones, each with a `:root[data-tone='…']` rule.
-- **No literal text colours.** `color:` outside `:root` must be a `var()`, or carry `/* decorative */` right after it. This is what makes the contrast check complete.
+- **Tones.** `"tones": false`, or a map of gallery scene ids to tones, each with a `:root[data-tone='…']` rule. (`"tones": true`, the shape before the gallery, is still accepted with a warning: the gallery then shows no tone.)
+- **No literal text colours.** `color:` outside `:root` must be a `var()` (`inherit`, `currentColor` and `unset` add no colour of their own and pass), or carry `/* decorative */` right after it or before its `;`. A hex, a named colour, `rgb()` or `color-mix()` fails. This is what makes the contrast check complete.
 - **Contrast, WCAG AA (4.5:1).** For every variant × every tone: `--ink --ink-2 --ink-3 --accent` on `--bg` and `--surface`; every code token on `--code-bg`; `--ok --warning --fault` on both grounds (a tone whose ground they do not read on restates them); `--op-accent` on the operator UI (`#161616`) and white on `--op-accent-strong`; plus the `contrast.pairs` the theme adds for its own parts. A theme whose panels re-scope the tokens sets `"contrast": { "surface": false }` and lists the panel's pairs, including its three status colours.
-- **Module.** `index.ts` imports the three CSS files in that order and exports `fonts` and `variants`.
+- **Module.** `index.ts` imports the three CSS files in that order and exports `fonts` and `variants`, and `darkVariant` when `theme.json` names one (`init` imports it into the deck). The gallery reads the manifest and `darkVariant` from `theme.json` itself, so it asks nothing more of the module.
+- **Fonts.** Each `fonts` entry is a `document.fonts.load` spec, `[italic] <weight> <size>px <family>`; the gallery fails when no loaded face of that weight and style backs it.
 - **Docs.** A README, with a "checked YYYY-MM-DD" next to its links; in the repository, the font packages are dependencies.
 
 The check cascades the CSS the way a browser does (by specificity, then source order), so it tests what a scene actually shows.

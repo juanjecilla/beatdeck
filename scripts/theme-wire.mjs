@@ -54,7 +54,7 @@ export function colorScheme(manifest) {
  * kept) lists too stays. Returns the names removed.
  */
 export function pruneDeps(deps, themes, keep) {
-  const kept = new Set(keep ? themes[keep]?.packages ?? [] : []);
+  const kept = new Set(keep && Object.hasOwn(themes, keep) ? themes[keep].packages ?? [] : []);
   const removed = [];
   for (const t of Object.values(themes)) {
     for (const p of t.packages ?? []) {

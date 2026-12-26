@@ -44,3 +44,15 @@ test('release workflow tags only from main and validates the notes before taggin
   assert.ok(notes > 0 && tag > notes, 'notes are generated before git tag');
   assert.match(y, /gh release view/);
 });
+
+// R45: the gallery asked every theme module for a default export and `darkVariant`, which the contract does not require:
+// a module with only `fonts` and `variants` passed theme:check and then failed the gallery build. The gallery's theme module
+// is generated, with the manifest and `darkVariant` taken from theme.json.
+test('the gallery builds its theme module from theme.json, not from extra exports of index.ts', () => {
+  const v = read('vite.gallery.config.ts');
+  assert.match(v, /export \* from '\$\{dir\}\/index\.ts'/);
+  assert.match(v, /import manifest from '\$\{dir\}\/theme\.json'/);
+  assert.match(v, /export default manifest/);
+  assert.match(v, /export const darkVariant = manifest\.darkVariant/);
+  assert.doesNotMatch(v, /return target;/, 'resolveId must return the generated module, not the theme\'s index.ts');
+});

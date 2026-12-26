@@ -41,11 +41,11 @@ const theme = arg('theme', 'neutral');
 const demo = argv.includes('--demo');
 // the collection: themes/<name>/theme.json. An unknown theme stops here, before anything is deleted.
 const themes = Object.fromEntries(themeDirs(root).map((n) => [n, JSON.parse(readFileSync(p(`themes/${n}/theme.json`), 'utf8'))]));
-if (theme !== 'neutral' && theme !== 'light' && !themes[theme]) {
+if (theme !== 'neutral' && theme !== 'light' && !Object.hasOwn(themes, theme)) { // own names only: `constructor` and `__proto__` are not themes
   console.error(`init: unknown theme "${theme}". Choose one of: neutral, light, ${Object.keys(themes).join(', ')}.`);
   process.exit(1);
 }
-const picked = themes[theme] ?? null;
+const picked = Object.hasOwn(themes, theme) ? themes[theme] : null;
 const name = slug(arg('name', title ?? basename(root)));
 const esc = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 // fs.cpSync on directories fails with EIO on Windows paths with non-ASCII characters (Node 24): copy by hand

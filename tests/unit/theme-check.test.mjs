@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, literalTextColors, nonCssWhitespace, parseColor, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules } from '../../scripts/theme-check.mjs';
+import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, literalTextColors, missingFonts, nonCssWhitespace, parseColor, parseFontSpec, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules, weightRange } from '../../scripts/theme-check.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
 const ABS = (hex) => parseColor(hex);
@@ -806,4 +806,61 @@ test('cli: `all --json` still reports every theme when one theme.json is malform
     assert.ok(broken.errors.some((e) => e.includes('variant "look"')));
     assert.ok(broken.warnings.some((w) => w.includes('contrast not checked')));
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+// ── R45: what a theme's index.ts, theme.json and CSS must say for the gallery and `init` to work ───────────────────────────
+test('literalTextColors: outside :root every text colour must be a var(); only inherit, currentColor and unset are exempt', () => {
+  const found = literalTextColors(`.a { color: red; } .b { color: transparent; } .c { color: hsl(0 0% 0%); } .d { color: CanvasText; } .e { color: color-mix(in srgb, red, blue); } .f { color: var(--ink) !important; } .g { color: inherit; } .h { color: currentColor; } .i { color: red; /* decorative */ } .j { color: red !important; } .k { color: unset; }`);
+  assert.deepEqual(found.map((f) => f.selector), ['.a', '.b', '.c', '.d', '.e', '.j']);
+});
+test('literalTextColors: a commented-out declaration is not a declaration; a brace inside a comment breaks nothing', () => {
+  assert.deepEqual(literalTextColors('.label { /* color: #fff; */ color: var(--ink); }'), []);
+  assert.deepEqual(literalTextColors('/* .x { y } */ .label { color: #fff; }').map((f) => f.selector), ['.label']);
+  assert.deepEqual(literalTextColors('.label { color: #fff /* decorative */; }'), [], '/* decorative */ before the semicolon opts out too');
+  assert.deepEqual(literalTextColors('.label { color: #fff; /* a note */ }').map((f) => f.selector), ['.label']);
+});
+test('contractLint: a darkVariant in theme.json needs `export const darkVariant` in index.ts (init imports it)', () => {
+  const g = good();
+  const manifest = { ...g.manifest, darkVariant: 'night' };
+  assert.ok(lint({ manifest }).errors.some((m) => m.includes('index.ts') && m.includes('darkVariant')));
+  assert.deepEqual(lint({ manifest, indexTs: `${g.indexTs}\nexport const darkVariant = 'night';` }).errors, []);
+  assert.deepEqual(lint().errors, [], 'a theme without a darkVariant needs no such export');
+});
+test('contractLint: "tones": true (the shape before the gallery) is a warning, not an error, and still needs tone rules', () => {
+  const g = good();
+  const withTone = `${g.css} :root[data-tone='sun'] { --bg: #ffffff; }`;
+  const r = lint({ manifest: { ...g.manifest, tones: true }, css: withTone });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((m) => m.includes('"tones": true')));
+  assert.ok(lint({ manifest: { ...g.manifest, tones: true } }).errors.some((m) => m.includes('no :root[data-tone')));
+  assert.ok(lint({ manifest: { ...g.manifest, tones: 'yes' }, css: withTone }).errors.some((m) => m.includes('"tones" must be')));
+});
+test('contractLint: every theme.json font spec must be "[italic] <weight> <size>px <family>"', () => {
+  const g = good();
+  assert.ok(lint({ manifest: { ...g.manifest, fonts: ['400 24px Inter', 'bold Inter'] } }).errors.some((m) => m.includes('bold Inter')));
+  assert.deepEqual(lint({ manifest: { ...g.manifest, fonts: ['italic 400 24px "Inter Variable"'] } }).errors, []);
+});
+test('parseFontSpec / weightRange: the spec grammar, and the keywords a FontFace may report', () => {
+  assert.deepEqual(parseFontSpec('800 100px "Orbitron Variable"'), { italic: false, weight: 800, family: 'Orbitron Variable' });
+  assert.deepEqual(parseFontSpec('italic 400 24px Inter'), { italic: true, weight: 400, family: 'Inter' });
+  assert.equal(parseFontSpec('bold 24px Inter'), null);
+  assert.equal(parseFontSpec(7), null);
+  assert.deepEqual(weightRange('400'), [400, 400]);
+  assert.deepEqual(weightRange('100 900'), [100, 900]);
+  assert.deepEqual(weightRange('normal'), [400, 400]);
+  assert.deepEqual(weightRange('bold'), [700, 700]);
+  assert.deepEqual(weightRange(undefined), [400, 400]);
+  assert.equal(weightRange('heavy'), null);
+});
+const face = (family, weight, style = 'normal', status = 'loaded') => ({ family, weight, style, status });
+test('missingFonts: a face that reports "normal" or "bold" backs weight 400 or 700 (Number("normal") is NaN)', () => {
+  assert.deepEqual(missingFonts(['400 24px Inter', '700 24px Inter'], [face('Inter', 'normal'), face('Inter', 'bold')]), []);
+});
+test('missingFonts: ranges, quoted families, italics and faces that did not load', () => {
+  assert.deepEqual(missingFonts(['800 24px "Inter Variable"'], [face('"Inter Variable"', '100 900')]), []);
+  assert.deepEqual(missingFonts(['400 24px Inter'], [face('Inter', '700')]), ['400 24px Inter']);
+  assert.deepEqual(missingFonts(['italic 400 24px Inter'], [face('Inter', '400')]), ['italic 400 24px Inter']);
+  assert.deepEqual(missingFonts(['400 24px Inter'], [face('Inter', '400', 'normal', 'unloaded')]), ['400 24px Inter']);
+  assert.deepEqual(missingFonts(['nonsense'], []), ['nonsense (cannot parse)']);
 });

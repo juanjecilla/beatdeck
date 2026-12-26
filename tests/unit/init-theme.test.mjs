@@ -151,6 +151,18 @@ test('init --theme <unknown>: exits 1, lists the themes, and has deleted nothing
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('init --theme constructor / __proto__: inherited object properties are not themes (R45)', () => {
+  for (const bad of ['constructor', '__proto__']) {
+    const dir = copyOfRepo();
+    try {
+      const r = init(dir, '--theme', bad);
+      assert.equal(r.status, 1, `${bad}: ${r.stdout}${r.stderr}`);
+      assert.match(r.stderr, new RegExp(`unknown theme "${bad}"`));
+      assert.ok(existsSync(join(dir, 'examples/gallery')) && existsSync(join(dir, 'scripts/init.mjs')) && existsSync(join(dir, 'templates')), `${bad}: the project is untouched`);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
 test('init --theme poster --demo: the demo deck is wired the same way', () => {
   const dir = copyOfRepo();
   try {

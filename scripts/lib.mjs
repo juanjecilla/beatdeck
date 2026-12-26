@@ -1,6 +1,7 @@
 // Shared by verify.mjs and shot.mjs.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
 /**
@@ -33,16 +34,33 @@ export async function startServer({ dist = 'dist', dev = false, mode, port = 417
   const argv = dev
     ? [vite, '--host', '127.0.0.1', '--port', String(port), '--strictPort', ...(mode ? ['--mode', mode] : [])]
     : [vite, 'preview', '--outDir', dist, '--host', '127.0.0.1', '--port', String(port), '--strictPort'];
+  const base = `http://127.0.0.1:${port}/`;
+  // `--strictPort` makes our vite exit when the port is taken, and the wait below would then be answered by whoever holds it:
+  // another build, a preview left open, a second run. Nothing of ours is up yet, so anything that answers is not ours.
+  if (await fetch(base).then(() => true, () => false)) throw new Error(`port ${port} already answers: another run or a preview is using it (run one at a time, close the preview)`);
   const server = spawn(process.execPath, argv, { stdio: 'pipe', env: { ...process.env, ...env } });
   const stop = () => { try { server.kill(); } catch { /* already gone */ } };
   process.on('exit', stop);
-  const base = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(base)).ok) return { base, stop }; } catch { /* not up yet */ }
     await sleep(150);
   }
   stop();
   throw new Error(`could not start vite on ${base}`);
+}
+
+/**
+ * The gallery stages a run's previews apart and calls this when the run is over. A passing run (`ok`) copies them over the
+ * committed previews in `out`; a failed one leaves `out` as it was and keeps its own frames in `kept`, to look at.
+ * Returns { dir, files }: where they went.
+ */
+export function publishPreviews({ staged, out, kept, ok }) {
+  const dir = ok ? out : kept;
+  if (!ok) rmSync(kept, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const files = existsSync(staged) ? readdirSync(staged) : [];
+  for (const f of files) copyFileSync(join(staged, f), join(dir, f));
+  return { dir, files };
 }
 
 /** Wait until nothing animates (GSAP + finite CSS; two quiet polls in a row), at least `min`, at most `max` ms. */

@@ -37,11 +37,18 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
 - **`npm run gallery -- <name|all>`** (beatdeck repository only, `init` removes it): builds `examples/gallery/`, one deck of eight
   scenes (title, section, quote, code with every token kind, terminal, diagram, furniture, status), with one theme
   (`BEATDECK_THEME`), checks the build offline, audits every beat in every variant (overflow, covered text, console errors, fonts
-  that did not load) and shoots a contact sheet per variant and a thumbnail into `docs/media/themes/`. `--verify` also walks every
-  beat.
-- `theme:check` also fails a theme whose variant axis is not named `look`, whose `tones` do not match its CSS, that sets a literal
-  text colour outside `:root` (it would escape the contrast check), or that opts out of the surface check
-  (`"contrast": { "surface": false }`) without listing its panel's status colours.
+  that did not load, any request to another origin) and shoots a contact sheet per variant and a thumbnail into
+  `docs/media/themes/`, but only when the whole run passed: a failed run leaves the committed previews alone and keeps its
+  frames in `artifacts/gallery-<name>/`. `--verify` also walks every beat. The gallery asks a theme module for `fonts` and
+  `variants` only, as the contract says; its manifest and `darkVariant` come from `theme.json`.
+- `theme:check` also fails a theme whose variant axis is not named `look`, whose `tones` do not match its CSS, that sets a text
+  colour outside `:root` that is not a `var()` (a hex, a named colour, `rgb()`, `color-mix()`: it would escape the contrast
+  check; `inherit`, `currentColor` and `unset` pass, as does `/* decorative */`; comments are read first), whose `theme.json`
+  names a `darkVariant` that `index.ts` does not export, whose font specs are not `[italic] <weight> <size>px <family>`, or that
+  opts out of the surface check (`"contrast": { "surface": false }`) without listing its panel's status colours. The old
+  `"tones": true` is accepted with a warning.
+- Fix: `init --theme constructor` (or `__proto__`) is an unknown theme and stops before anything is deleted; `startServer`
+  refuses a port that already answers instead of serving another run's build. Regression R45.
 - Fix (poster): the night variant's `--ok`, `--warning` and `--fault` were about 1.6:1 on a cream sheet. Sheets now use their own
   status colours.
 - The skill asks the agent, when the speaker gave no brand and named no theme, to offer 2–3 themes from the collection with their

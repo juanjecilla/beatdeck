@@ -16,7 +16,8 @@
 //   · <name>.css declares, in plain `:root`, the base tokens and all 17 --code-* tokens, and the five type roles;
 //     outside `:root` a text colour (`color:`) is a var(), never a literal, so that the contrast check sees it
 //     (a literal that is not text, or not meant to be read, carries a `/* decorative */` comment after it)
-//   · index.ts imports neutral.css → kit/kit.css → ./<name>.css, and exports fonts and variants
+//   · index.ts imports neutral.css → kit/kit.css → ./<name>.css, and exports fonts and variants (and darkVariant when theme.json has one)
+//   · every font spec is "[italic] <weight> <size>px <family>"; every text colour outside :root is a var() (or inherit/currentColor/unset)
 //   · every non-default variant value has a [data-variant='…'] rule; a theme with `tones` has [data-tone='…'] rules
 //   · README.md; links in it carry "checked YYYY-MM-DD"
 // Contrast: it cascades neutral.css → kit.css → <name>.css the way the browser would for
@@ -555,21 +556,63 @@ export function contrastAudit(blocks, manifest) {
 }
 
 // ── literal text colours ─────────────────────────────────────────────────────────────────────────────────────────────
-const LITERAL_COLOR = /^(?:#[0-9a-f]{3,8}\b|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(|white\b|black\b)/i;
 const ROOT_ONLY = /^:root(?:\[[^\]]+\])*(?:\s*,\s*:root(?:\[[^\]]+\])*)*$/;
+/** What a text colour outside :root may be: a token, or a keyword that adds no colour of its own (it follows the parent's). */
+const TOKEN_OR_INHERITED = /^(?:var\(|inherit\b|currentcolor\b|unset\b)/i;
+const DECORATIVE_MARK = '\u0000';
 
 /**
- * `color:` declarations outside `:root` whose value is a literal colour (the contrast check reads tokens only, so a
- * literal text colour would escape it). `/* decorative *\/` right after the declaration opts it out.
+ * `color:` declarations outside `:root` whose value is not a `var()` (the contrast check reads tokens only, so any other
+ * text colour (a hex, a named colour, rgb(), color-mix()…) would escape it). `inherit`, `currentColor` and `unset` add no
+ * colour of their own and pass. `/* decorative *\/` right after the declaration, or before its `;`, opts it out.
+ * Comments are read first: a commented-out declaration is not one, and a brace in a comment is not a rule.
  */
 export function literalTextColors(css) {
   const out = [];
-  for (const m of css.matchAll(/([^{}@]+?)\s*{([^{}]*)}/g)) {
-    const selector = m[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim();
+  const clean = css.replace(/\/\*([\s\S]*?)\*\//g, (_, c) => (/decorative/i.test(c) ? ` ${DECORATIVE_MARK} ` : ' '));
+  for (const m of clean.matchAll(/([^{}@]+?)\s*{([^{}]*)}/g)) {
+    const selector = m[1].replace(/\s+/g, ' ').trim();
     if (!selector || ROOT_ONLY.test(selector)) continue;
-    for (const d of m[2].matchAll(/(?<![\w-])color\s*:\s*([^;}]+?)\s*(;|$)\s*(\/\*[^*]*\*\/)?/g)) {
-      if (LITERAL_COLOR.test(d[1]) && !/decorative/i.test(d[3] ?? '')) out.push({ selector, value: d[1] });
+    for (const d of m[2].matchAll(/(?<![\w-])color\s*:\s*([^;}]+?)\s*(;|$)\s*(\u0000)?/g)) {
+      const decorative = !!d[3] || d[1].includes(DECORATIVE_MARK);
+      const value = d[1].replace(DECORATIVE_MARK, '').trim();
+      if (!TOKEN_OR_INHERITED.test(value) && !decorative) out.push({ selector, value });
     }
+  }
+  return out;
+}
+
+// ── font specs ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// theme.json `fonts` are document.fonts.load() specs; the gallery proves each one is backed by a loaded @font-face.
+const FONT_SPEC = /^(?:(italic|oblique)\s+)?(\d{3})\s+[\d.]+px\s+(.+)$/;
+const unquote = (f) => String(f).replace(/^["']|["']$/g, '');
+
+/** "800 100px \"Orbitron Variable\"" → { italic, weight, family }, or null when it is not "[italic] <weight> <size>px <family>". */
+export function parseFontSpec(spec) {
+  const m = typeof spec === 'string' ? spec.match(FONT_SPEC) : null;
+  return m ? { italic: !!m[1], weight: Number(m[2]), family: unquote(m[3]) } : null;
+}
+
+/** A FontFace `weight` as [low, high]: "400", "100 900", or the keywords a face may report instead ("normal" is 400, "bold" 700). */
+export function weightRange(weight) {
+  const keyword = { normal: 400, bold: 700 };
+  const nums = String(weight ?? 'normal').trim().split(/\s+/).map((w) => keyword[w.toLowerCase()] ?? Number(w));
+  if (!nums.length || nums.length > 2 || nums.some((n) => !Number.isFinite(n))) return null;
+  return [nums[0], nums[1] ?? nums[0]];
+}
+
+/** The specs that no loaded face backs. `faces` are { family, weight, style, status } read from document.fonts. */
+export function missingFonts(specs, faces) {
+  const out = [];
+  for (const spec of specs) {
+    const want = parseFontSpec(spec);
+    if (!want) { out.push(`${spec} (cannot parse)`); continue; }
+    const backed = faces.some((f) => {
+      if (unquote(f.family) !== want.family || f.status !== 'loaded') return false;
+      const range = weightRange(f.weight);
+      return !!range && want.weight >= range[0] && want.weight <= range[1] && (f.style !== 'normal') === want.italic;
+    });
+    if (!backed) out.push(spec);
   }
   return out;
 }
@@ -590,6 +633,7 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
   for (const k of ['title', 'summary']) need(typeof manifest[k] === 'string' && manifest[k].trim(), `theme.json: "${k}" is required (a string)`);
   need(Array.isArray(manifest.packages), 'theme.json: "packages" must be a list of npm font packages (can be empty)');
   need(Array.isArray(manifest.fonts) && manifest.fonts.length > 0 && manifest.fonts.every((f) => typeof f === 'string'), 'theme.json: "fonts" must be a non-empty list of document.fonts.load specs');
+  for (const f of Array.isArray(manifest.fonts) ? manifest.fonts : []) if (typeof f === 'string') need(parseFontSpec(f), `theme.json: font spec "${f}" is not "[italic] <weight> <size>px <family>" (the gallery cannot match it to a loaded face)`);
   need(variantsOk, 'theme.json: "variants" must be an object (can be empty)');
   need(ROOMS.includes(manifest.room), `theme.json: "room" must be one of ${ROOMS.join(', ')}`);
   for (const [vn, v] of Object.entries(variantsOk ? manifest.variants : {})) {
@@ -636,6 +680,10 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
     const toneRules = new Set(blocks.map((b) => b.conds['data-tone']).filter(Boolean));
     if (manifest.tones === undefined || manifest.tones === false) {
       need(!toneRules.size, `${name}.css defines :root[data-tone='…'] rules but theme.json has no "tones": list the tones the gallery shows ({"02": "violet"})`);
+    } else if (manifest.tones === true) {
+      // the shape before the gallery: a flag. Themes copied into a talk with it keep checking; the gallery shows no tone for it
+      need(toneRules.size > 0, `theme.json has "tones": true but ${name}.css defines no :root[data-tone='…'] rule`);
+      warnings.push('theme.json: "tones": true is the old shape; list the tones the gallery shows ({"02": "violet"}) to see them in the previews');
     } else {
       need(manifest.tones && typeof manifest.tones === 'object' && !Array.isArray(manifest.tones), 'theme.json: "tones" must be false, or a map of the gallery\'s scene ids to tones ({"02": "violet"})');
       for (const [scene, tone] of Object.entries(manifest.tones && typeof manifest.tones === 'object' ? manifest.tones : {})) {
@@ -648,6 +696,7 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
   need(/import\s+['"]\.\.\/neutral\.css['"]/.test(indexTs) && /import\s+['"]\.\.\/kit\/kit\.css['"]/.test(indexTs) && indexTs.indexOf('neutral.css') < indexTs.indexOf('kit.css') && indexTs.indexOf('kit.css') < indexTs.indexOf(`./${name}.css`),
     `index.ts: must import ../neutral.css, then ../kit/kit.css, then ./${name}.css, in that order`);
   need(/export\s+const\s+fonts\b/.test(indexTs) && /export\s+const\s+variants\b/.test(indexTs), 'index.ts: must export `fonts` and `variants`');
+  if (manifest.darkVariant) need(/export\s+const\s+darkVariant\b/.test(indexTs), 'index.ts: theme.json names a darkVariant, so index.ts must `export const darkVariant` (init imports it into the deck)');
 
   need(readme != null, 'README.md is missing');
   if (readme && /https?:\/\//.test(readme)) need(/checked\s+20\d\d-\d\d-\d\d/i.test(readme), 'README.md has links but no "checked YYYY-MM-DD"');

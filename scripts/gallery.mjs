@@ -13,17 +13,20 @@
 //   3 · check-offline           no remote reference in the build
 //   4 · every beat, in every variant of the theme
 //         · the frame audit (overflow, clipping, covered text); errors fail, warnings print (--strict: fail)
-//         · no console error, the variant really is on <html>
+//         · no console error, no request to anything but the deck's own server, the variant really is on <html>
 //         · every font spec of theme.json is backed by a loaded @font-face of that weight and style
 //         · the code samples hit every token kind (the gallery's own guard)
-//   5 · previews                docs/media/themes/<name>[-<variant>].png (a contact sheet) and <name>-thumb.png (480×270)
+//   5 · previews                docs/media/themes/<name>[-<variant>].png (a contact sheet) and <name>-thumb.png (480×270).
+//                               They are staged apart and replace the committed ones only when the whole run passed; a failed
+//                               run keeps its frames in artifacts/gallery-<name>/ and leaves docs/media/themes/ as it was.
 // Port 4176 is used for the shots (and 4174 by --verify): do not keep a preview open on them. Repo-only: init removes this.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { auditFrame, contactSheet, coveredWarnings, edgeWarnings, launchBrowser, name, settle, startServer } from './lib.mjs';
+import { auditFrame, contactSheet, coveredWarnings, edgeWarnings, launchBrowser, name, publishPreviews, settle, startServer } from './lib.mjs';
+import { missingFonts } from './theme-check.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 process.chdir(root);
@@ -89,9 +92,13 @@ if (node('scripts/check-offline.mjs', [dist, 'examples/gallery'], { stdio: 'inhe
 // 4 · every beat, in every variant
 const axis = Object.values(theme.variants ?? {})[0] ?? null;
 const runs = axis ? axis.values.map((value) => ({ attr: axis.attr, value, label: `${n}-${value}` })) : [{ attr: null, value: null, label: n }];
-mkdirSync(OUT, { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), `gallery-${n}-`));
-const { base, stop } = await startServer({ dist, port: 4176 });
+const staged = join(tmp, 'previews');
+mkdirSync(staged);
+let server;
+try { server = await startServer({ dist, port: 4176 }); } catch (e) { console.error(`✕ ${n}: ${e.message}`); process.exit(1); }
+const { base, stop } = server;
+const origin = new URL(base).origin;
 const browser = await launchBrowser();
 let beatCount = 0;
 const kinds = new Set();
@@ -106,6 +113,8 @@ for (const run of runs) {
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
+  const external = new Set();
+  page.on('request', (r) => { const u = r.url(); if (!/^(?:data|blob|about):/.test(u) && new URL(u).origin !== origin) external.add(u); });
   await page.goto(`${base}?capture=1#1.1`);
   await page.waitForFunction(() => window.__beatdeck, null, { timeout: 30000 });
   const beats = await page.evaluate(() => window.__beatdeck.beats);
@@ -141,32 +150,18 @@ for (const run of runs) {
   // synthesised or substituted silently, and a thumbnail would not show it)
   if (!fontsChecked) {
     fontsChecked = true;
-    const missing = await page.evaluate(async (specs) => {
+    const faces = await page.evaluate(async (specs) => {
       await document.fonts.ready;
-      const out = [];
-      for (const spec of specs) {
-        await document.fonts.load(spec).catch(() => []);
-        const m = spec.match(/^(?:(italic|oblique)\s+)?(\d{3})\s+[\d.]+px\s+(.+)$/);
-        if (!m) { out.push(`${spec} (cannot parse)`); continue; }
-        const [, style, weight, family] = m;
-        const fam = family.replace(/^["']|["']$/g, '');
-        const ok = [...document.fonts].some((f) => {
-          if (f.family.replace(/^["']|["']$/g, '') !== fam || f.status !== 'loaded') return false;
-          const [lo, hi = lo] = f.weight.split(' ').map(Number);
-          const italic = f.style !== 'normal';
-          return +weight >= lo && +weight <= hi && italic === !!style;
-        });
-        if (!ok) out.push(spec);
-      }
-      return out;
+      for (const spec of specs) await document.fonts.load(spec).catch(() => []);
+      return [...document.fonts].map((f) => ({ family: f.family, weight: f.weight, style: f.style, status: f.status }));
     }, theme.fonts);
+    const missing = missingFonts(theme.fonts, faces);
     for (const spec of missing) fail(`font ${spec}: no loaded @font-face with that weight/style (import the weight in themes/${n}/index.ts, or fix theme.json fonts)`);
   }
   errors.forEach((e) => fail(`console: ${e}`));
+  external.forEach((u) => fail(`request to ${u}: a deck must not fetch anything from outside its own server`));
 
-  const sheet = join(OUT, `${run.label}.png`);
-  await contactSheet(await browser.newPage(), shots, sheet);
-  console.log(`  contact sheet → ${sheet}`);
+  await contactSheet(await browser.newPage(), shots, join(staged, `${run.label}.png`));
   await ctx.close();
 }
 
@@ -177,18 +172,22 @@ if (absent.length) fail(`the gallery's code samples show no "${absent.join('", "
 if (thumbFrom) {
   const p = await browser.newPage({ viewport: { width: 480, height: 270 } });
   await p.setContent(`<style>html,body{margin:0}img{display:block;width:480px;height:270px}</style><img src="data:image/png;base64,${readFileSync(thumbFrom).toString('base64')}">`);
-  await p.screenshot({ path: join(OUT, `${n}-thumb.png`) });
-  console.log(`  thumbnail → ${join(OUT, `${n}-thumb.png`)}`);
+  await p.screenshot({ path: join(staged, `${n}-thumb.png`) });
 }
 await browser.close();
 stop();
-rmSync(tmp, { recursive: true, force: true });
 
 // 5 · the walk (own server, own port)
 if (flag('verify') && !problems.length) {
   console.log('5 · verify');
   if (node('scripts/verify.mjs', [dist, `artifacts/verify-gallery-${n}`], { stdio: 'inherit' }).status !== 0) fail('verify failed');
 }
+
+// the previews: a passing run replaces the committed ones, a failed one never touches them
+const { dir, files } = publishPreviews({ staged, out: OUT, kept: `artifacts/gallery-${n}`, ok: !problems.length });
+for (const f of files) console.log(`  ${f.endsWith('-thumb.png') ? 'thumbnail' : 'contact sheet'} → ${join(dir, f)}`);
+if (problems.length) console.log(`  ${OUT}/ is as it was; this run's frames are in ${dir}/`);
+rmSync(tmp, { recursive: true, force: true });
 
 console.log(problems.length
   ? `✕ ${n}: ${problems.length} problem(s)`
