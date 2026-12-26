@@ -1,0 +1,33 @@
+{
+  "name": "brutalist",
+  "title": "Brutalist",
+  "summary": "Raw and loud: Anton capitals, 4px black outlines, hard offset shadows with no blur, one yellow fill and one red.",
+  "packages": [
+    "@fontsource/anton",
+    "@fontsource-variable/archivo"
+  ],
+  "fonts": [
+    "400 100px \"Anton\"",
+    "700 100px \"Archivo Variable\"",
+    "400 32px \"Archivo Variable\"",
+    "700 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["day", "night"],
+      "default": "day"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "yellow",
+    "07": "yellow"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"]
+    ]
+  }
+}

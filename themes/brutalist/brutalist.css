@@ -1,0 +1,111 @@
+/*
+ * beatdeck · Brutalist theme.
+ *
+ * Raw and loud: a flat off-white ground, pure black ink, 4px black outlines, hard offset shadows with no blur, Anton in
+ * capitals for statements, one yellow fill and one red for text. Variants: day, and night (the same look inverted:
+ * black ground, white outlines, yellow shadows). One tone: yellow, the whole stage in the fill colour.
+ *
+ * Fonts: Anton (SIL OFL), Archivo (SIL OFL), JetBrains Mono (already in beatdeck). npm: @fontsource/anton,
+ * @fontsource-variable/archivo.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- brutalist` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource/anton/latin-400.css';
+@import '@fontsource-variable/archivo';
+
+:root {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-display: 'Anton', 'Archivo Variable', Impact, sans-serif;
+
+  /* shape (themes/kit/kit.css): square corners, a heavy outline, a hard shadow */
+  --radius: 0px;
+  --radius-pill: 0px;
+  --border: 4px;
+  --rule-weight: 12px;
+  --frame: var(--ink);
+  --shadow: 10px 10px 0 var(--shade);
+
+  --bg: #ecebe6;
+  --surface: #ffffff;
+  --ink: #000000;
+  --ink-2: #262626;
+  --ink-3: #474747;
+  --hair: #000000;
+  --hair-strong: #000000;
+  --accent: #c81e00;
+  --accent-strong: #a01800;
+  --hl: #ffe500;        /* the fill: a block of yellow that carries --hl-ink */
+  --hl-ink: #000000;
+  --shade: #000000;     /* the hard shadow (decoration) */
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #c40019;
+  --op-accent: #ffe500;
+  --op-accent-strong: #c81e00;
+
+  /* code (CodeBlock): a black frame, yellow keywords */
+  --code-bg: #0a0a0a; --code-plain: #f5f5f0; --code-kw: #ffe500; --code-str: #7dffb0; --code-num: #ff8a5c;
+  --code-com: #9a9a9a; --code-doc: #b8b8b8; --code-dtag: #7dffb0; --code-ann: #ffb45c; --code-fn: #8fd0ff;
+  --code-type: #d6b0ff; --code-prop: #ff9fd0; --code-tag: #ff8a5c; --code-attr: #ffd966; --code-flag: #8fd0ff; --code-var: #ff9fd0; --code-err: #ff6b6b;
+}
+
+/* ── night: the same look inverted. White outlines, yellow shadows, yellow text ───────────────────────────────────── */
+:root[data-variant='night'] {
+  --bg: #0b0b0b;
+  --surface: #181818;
+  --ink: #ffffff;
+  --ink-2: #d6d6d6;
+  --ink-3: #a6a6a6;
+  --hair: #ffffff;
+  --hair-strong: #ffffff;
+  --accent: #ffe500;
+  --accent-strong: #ffd400;
+  --shade: #ffe500;
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff6b6b;
+}
+
+/* ── yellow: the whole stage in the fill colour. Black ink, black outlines, the highlighter turns to black ─────────── */
+:root[data-tone='yellow'] {
+  --bg: #ffe500;
+  --surface: #ffffff;
+  --ink: #000000;
+  --ink-2: #1f1f1f;
+  --ink-3: #3d3d3d;
+  --hair: #000000;
+  --hair-strong: #000000;
+  --accent: #000000;
+  --accent-strong: #000000;
+  --hl: #000000;
+  --hl-ink: #ffe500;
+  --shade: #000000;
+
+  --ok: #042819;
+  --warning: #2e1f00;
+  --fault: #460f0c;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.01em; line-height: 0.95; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.t-numeral { font-family: var(--font-display); font-weight: 400; letter-spacing: 0; line-height: 1; font-variant-numeric: tabular-nums; }
+.t-meta { font-family: var(--font-mono); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+/* the eyebrow is a tag: a block of ink with the ground's colour on it */
+.t-eyebrow { display: inline-block; padding: 4px 16px; font-family: var(--font-mono); font-size: 24px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bg); background: var(--ink); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.chip { font-weight: 700; color: var(--ink); }
+.chip.on { color: var(--hl-ink); background: var(--hl); border-color: var(--frame); }
+.rule.accent { background: var(--hl); box-shadow: 0 0 0 3px var(--frame); }
+
+/* emphasis: a block of yellow behind black ink, with an outline like everything else here */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.14em; margin: 0 -0.04em; box-shadow: 0 0 0 3px var(--frame); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); the heavy stroke and the shadow go in box-shadow */
+.bd-code { box-shadow: 0 0 0 3px var(--frame), 13px 13px 0 0 var(--shade); }
