@@ -1,0 +1,33 @@
+{
+  "name": "editorial",
+  "title": "Editorial",
+  "summary": "A long-read magazine: a grotesque headline with one word in light italic serif, warm ink, one coral accent.",
+  "packages": [
+    "@fontsource-variable/space-grotesk",
+    "@fontsource-variable/fraunces"
+  ],
+  "fonts": [
+    "500 100px \"Space Grotesk Variable\"",
+    "300 100px \"Fraunces Variable\"",
+    "italic 300 100px \"Fraunces Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["night", "paper"],
+      "default": "night"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "coral",
+    "07": "coral"
+  },
+  "contrast": {
+    "pairs": [
+      ["bg", "accent"]
+    ]
+  }
+}
