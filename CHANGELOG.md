@@ -55,6 +55,15 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   the README): `@fontsource/vt323`, `@fontsource-variable/ibm-plex-sans`, `@fontsource/ibm-plex-mono`, `@fontsource/press-start-2p`,
   `@fontsource-variable/pixelify-sans`, `@fontsource/special-elite`, `@fontsource/courier-prime`, `@fontsource-variable/orbitron`
   and `@fontsource-variable/exo-2`.
+- **Four product and playful themes**, new looks written for the collection (each with its own README, preview and `theme:check` at 0 failures):
+  **tonal** (Material 3 style tonal surfaces: rounded containers with no outline, a mint container tone and a slate inverse one;
+  Roboto Flex; day and night variants), **comic** (a comic-book page: cream paper with a halftone, thick black outlines, hard offset
+  shadows, Bangers capitals and a red-and-black headline; colour and noir variants, yellow and blue tones), **notebook** (handwritten
+  notes on graph paper: Caveat, a red pen, a yellow highlighter, sticky notes for panels; one look for bright rooms, with a yellow
+  note tone and a blue cover tone) and **aurora** (frosted glass over soft teal, violet and blue glows, Outfit, flat text, never
+  gradient text; night and day variants, violet and teal tones; its `theme.json` checks the text tokens on each glow's brightest
+  point). New font packages, all SIL OFL 1.1: `@fontsource-variable/roboto-flex`, `@fontsource/bangers`, `@fontsource/comic-neue`,
+  `@fontsource-variable/caveat`, `@fontsource/patrick-hand` and `@fontsource-variable/outfit`.
 - **`npm run init -- --theme <name>`** takes any theme of the collection (`neutral` and `light` work as before; an unknown name
   stops before anything is deleted and lists the valid ones). It wires the theme module into `deck/index.tsx` (the imports,
   `fonts`, `variants`, `VariantToggle`, `ToneTheme` and a `deck/tones.ts`), sets the page's colour scheme from the theme's room and
