@@ -85,9 +85,10 @@ makes reload safe on stage, and what `verify` compares. To see the motion itself
 
 ## Theme
 
-Change tokens in a theme file imported by `deck/index.tsx` (copy `themes/neutral.css` and edit). Brand fonts go
-in the deck (`.woff2` + `@font-face`) or come from `@fontsource*` packages — never from a remote URL.
-`themes/light.css` is a ready variant for bright rooms.
+Pick a theme from the collection (`themes/README.md`; `npm run init -- --theme <name>`), or change tokens in a theme file
+imported by `deck/index.tsx` (copy `themes/neutral.css` and edit) when the speaker has a brand. Brand fonts go in the deck
+(`.woff2` + `@font-face`) or come from `@fontsource*` packages — never from a remote URL. `themes/light.css` is a ready
+look for bright rooms. A theme's own README says which tones and furniture (`.panel .chip .rule .mark`) it has.
 
 ## Several languages
 

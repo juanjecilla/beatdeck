@@ -25,6 +25,28 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
 - Vocabulary: **Theme** (art direction), **Variant** (a look switched live inside a theme: day/night) and **Tone** (the ground
   colour of one scene). The poster's old "edition" (`data-theme='dark'`, key `beatdeck-edition`) is now `data-variant='night'`
   and `beatdeck:data-variant`.
+- **A collection of themes** (`themes/README.md`): the index with a preview of each, how to use one, the contract and how to make one.
+  Added: **swiss** (the International Typographic Style: white, one red, Inter 800, hard rules instead of cards; day and night
+  variants, red/black/grey tones; no font package). The android green and the a11y per-person colours are documented there as
+  palette presets, not themes. Decision: `docs/adr/0003-themes-are-modules-chosen-at-build-time.md`.
+- **`npm run init -- --theme <name>`** takes any theme of the collection (`neutral` and `light` work as before; an unknown name
+  stops before anything is deleted and lists the valid ones). It wires the theme module into `deck/index.tsx` (the imports,
+  `fonts`, `variants`, `VariantToggle`, `ToneTheme` and a `deck/tones.ts`), sets the page's colour scheme from the theme's room and
+  removes the font packages of the other themes from `package.json` and `package-lock.json`. `npm run upgrade` refreshes
+  `themes/kit/` (it is engine), never touches `themes/<name>/` and never adds a font package for a theme the talk does not use.
+- **`npm run gallery -- <name|all>`** (beatdeck repository only, `init` removes it): builds `examples/gallery/`, one deck of eight
+  scenes (title, section, quote, code with every token kind, terminal, diagram, furniture, status), with one theme
+  (`BEATDECK_THEME`), checks the build offline, audits every beat in every variant (overflow, covered text, console errors, fonts
+  that did not load) and shoots a contact sheet per variant and a thumbnail into `docs/media/themes/`. `--verify` also walks every
+  beat.
+- `theme:check` also fails a theme whose variant axis is not named `look`, whose `tones` do not match its CSS, that sets a literal
+  text colour outside `:root` (it would escape the contrast check), or that opts out of the surface check
+  (`"contrast": { "surface": false }`) without listing its panel's status colours.
+- Fix (poster): the night variant's `--ok`, `--warning` and `--fault` were about 1.6:1 on a cream sheet. Sheets now use their own
+  status colours.
+- The skill asks the agent, when the speaker gave no brand and named no theme, to offer 2–3 themes from the collection with their
+  previews instead of defaulting silently to `neutral`. The exporting skill's variant example uses the collection's convention
+  (`look`, `data-variant`, `--variant=look=night`).
 
 ## 0.9.1
 - Fix: the offline check no longer fails a build whose code snippets show an Android XML namespace

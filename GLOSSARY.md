@@ -41,8 +41,24 @@ What a beat's page cannot keep of what the audience sees live: motion, a live sw
 _Avoid_: export error, bug
 
 **Variant**:
-A look of the whole talk the speaker switches live outside the beat, such as a dark or light theme. The export pins one and can export each.
-_Avoid_: mode, setting
+A look of the whole talk the speaker switches live outside the beat, such as day and night inside a theme. The export pins one and can export each.
+_Avoid_: mode, setting, edition (that is a copy of a talk made for one event)
+
+**Theme**:
+A deck's whole art direction (colour, type, shape and furniture), chosen once when the talk is made. A theme may have Variants and Tones.
+_Avoid_: style, skin, template
+
+**Tone**:
+The ground colour of one scene inside a theme (violet, sun, night). The scene sets it; the speaker does not switch it.
+_Avoid_: colour scheme, background
+
+**Furniture**:
+The four shapes every theme draws in its own way (panel, chip, rule, mark), so a scene can use them without knowing the theme.
+_Avoid_: components, widgets, cards
+
+**Gallery**:
+The one demo deck every theme is built and photographed with, so themes are compared on the same scenes.
+_Avoid_: showcase (that is Kernel Panic), demo
 
 **Locale**:
 A language a talk is given in, written as a language code (`en`, `es`). A deck declares its locales; each is built as its own bundle.
