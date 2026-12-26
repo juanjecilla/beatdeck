@@ -1,0 +1,116 @@
+/*
+ * beatdeck · Inspector theme.
+ *
+ * The look of a browser's inspector panes: a cool grey-blue ground with a dot grid, big rounded panels with a 2 px outline
+ * and a soft shadow, pill chips, one blue, mono labels. Emphasis is a selection box, like the highlight an inspector draws
+ * round an element. Two variants (day, night) and one tone (blue: the whole stage in the accent, for a section opener).
+ *
+ * Harvested from the accessibility-and-AI talk's inspector.css. Its talk-specific classes (a phone frame, overlays) are not
+ * part of the theme.
+ *
+ * Fonts: Inter, JetBrains Mono (SIL OFL), already in beatdeck: this theme needs no font package.
+ *
+ * Contract (themes/README.md): every token below is hex or rgba() so that `npm run theme:check -- inspector` can read it;
+ * a text colour outside :root is a var().
+ */
+
+:root {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): big radii, 2 px outlines, a soft shadow */
+  --radius: 22px;
+  --radius-pill: 999px;
+  --border: 2px;
+  --rule-weight: 4px;
+  --frame: var(--hair-strong);
+  --shadow: 0 1px 2px rgba(24, 28, 39, 0.08), 0 14px 34px rgba(24, 28, 39, 0.1);
+
+  /* day */
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --ink: #181c27;
+  --ink-2: #474b55;
+  --ink-3: #5d6069;
+  --hair: rgba(24, 28, 39, 0.14);
+  --hair-strong: rgba(24, 28, 39, 0.28);
+  --accent: #1a5fd6;
+  --accent-strong: #1148a8;
+  --sel: rgba(26, 95, 214, 0.08);   /* the selection box behind .mark and .chip.on (the outline does the work; a stronger tint fails AA) */
+  --dots: rgba(24, 28, 39, 0.2);    /* the dot grid on the stage (decoration) */
+
+  --ok: #137333;
+  --warning: #8a5300;
+  --fault: #c5221f;
+  --op-accent: #8ab4ff;
+  --op-accent-strong: #1a5fd6;
+
+  /* code (CodeBlock): a dark frame in both variants */
+  --code-bg: #12151d; --code-plain: #e8ebf3; --code-kw: #c58af9; --code-str: #81c995; --code-num: #fdd663;
+  --code-com: #9097a8; --code-doc: #a8b4c8; --code-dtag: #78d9ec; --code-ann: #fcad70; --code-fn: #8ab4ff;
+  --code-type: #78d9ec; --code-prop: #f28b82; --code-tag: #f28b82; --code-attr: #fcad70; --code-flag: #8ab4ff; --code-var: #f6aea9; --code-err: #ff8a80;
+}
+
+/* ── night ────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-variant='night'] {
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 34px rgba(0, 0, 0, 0.35);
+
+  --bg: #11141b;
+  --surface: #1b1f2a;
+  --ink: #e8ebf3;
+  --ink-2: #b4b9c6;
+  --ink-3: #8d93a3;
+  --hair: rgba(232, 235, 243, 0.14);
+  --hair-strong: rgba(232, 235, 243, 0.28);
+  --accent: #8ab4ff;
+  --accent-strong: #6f9ff2;
+  --sel: rgba(138, 180, 255, 0.16);
+  --dots: rgba(232, 235, 243, 0.18);
+
+  --ok: #81c995;
+  --warning: #fdd663;
+  --fault: #ff8a80;
+}
+
+/* ── blue: a scene's whole ground. The same in both variants; declared after them so it wins ─────────────────────── */
+:root[data-tone='blue'] {
+  --shadow: none;
+
+  --bg: #1a5fd6;
+  --surface: #1148a8;
+  --ink: #ffffff;
+  --ink-2: #eef3ff;
+  --ink-3: #e0eaff;
+  --hair: rgba(255, 255, 255, 0.3);
+  --hair-strong: rgba(255, 255, 255, 0.6);
+  --accent: #ffffff;
+  --accent-strong: #ffffff;
+  --sel: rgba(255, 255, 255, 0.1);
+  --dots: rgba(255, 255, 255, 0.22);
+
+  /* status is text on this ground: only near-white reads on the blue, so the three differ by tint */
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
+}
+
+/* ── the stage: a dot grid ────────────────────────────────────────────────────────────────────────────────────────── */
+.stage {
+  background-image: radial-gradient(circle, var(--dots) 1.4px, transparent 1.6px);
+  background-size: 40px 40px;
+  background-position: 20px 20px;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.035em; line-height: 0.95; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 500; letter-spacing: -0.025em; line-height: 1.18; }
+.t-numeral { font-family: var(--font-sans); font-weight: 300; letter-spacing: -0.05em; line-height: 0.8; font-variant-numeric: tabular-nums; }
+.t-meta { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-mono); font-weight: 600; font-size: 24px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.panel { padding: 30px 36px; }
+.chip.on { background: var(--sel); }
+
+/* emphasis: a selection box, as an inspector draws it round an element */
+.mark { color: var(--accent); background: var(--sel); padding: 0 0.14em; border-radius: 0.18em; box-shadow: inset 0 0 0 2px var(--accent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
