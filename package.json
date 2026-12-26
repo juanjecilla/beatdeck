@@ -37,6 +37,7 @@
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.0",
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",
+    "@fontsource-variable/caveat": "^6.0.0",
     "@fontsource-variable/exo-2": "^6.0.0",
     "@fontsource-variable/fraunces": "^6.0.0",
     "@fontsource-variable/ibm-plex-sans": "^6.0.0",
@@ -54,6 +55,7 @@
     "@fontsource/comic-neue": "^6.0.0",
     "@fontsource/courier-prime": "^6.0.0",
     "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/patrick-hand": "^6.0.0",
     "@fontsource/press-start-2p": "^6.0.0",
     "@fontsource/rye": "^6.0.0",
     "@fontsource/special-elite": "^6.0.0",
