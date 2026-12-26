@@ -1,0 +1,28 @@
+{
+  "name": "swiss",
+  "title": "Swiss",
+  "summary": "The International Typographic Style: a white ground, one red, Inter at weight 800, hard rules instead of cards.",
+  "packages": [],
+  "fonts": [
+    "400 100px \"Inter Variable\"",
+    "500 100px \"Inter Variable\"",
+    "800 100px \"Inter Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["day", "night"],
+      "default": "day"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "red",
+    "03": "black",
+    "04": "grey",
+    "05": "black",
+    "07": "red"
+  }
+}

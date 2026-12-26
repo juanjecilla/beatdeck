@@ -1,0 +1,117 @@
+/*
+ * beatdeck · Swiss theme.
+ *
+ * The International Typographic Style: white ground, one red, Inter at weight 800 with tight tracking, flush left on a
+ * strict grid, hard horizontal rules where another theme would draw a card. Two variants of one look (day, a white
+ * ground; night, a black one) and three tones (red, black, grey) that change a scene's whole ground.
+ *
+ * Fonts: Inter + JetBrains Mono (SIL OFL), already bundled by neutral.css. Inter has the Helvetica proportions the style
+ * is known for without Helvetica's licence; no extra font package.
+ *
+ * Contract (themes/README.md): every token below is hex or rgba() so that `npm run theme:check -- swiss` can read it;
+ * a text colour outside :root is a var().
+ */
+
+:root {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): square, heavy strokes, no shadow */
+  --radius: 0px;
+  --radius-pill: 0px;
+  --border: 3px;
+  --rule-weight: 14px;
+  --frame: var(--ink);
+  --shadow: 0 0 0 3px var(--ink); /* the heavy outline of a code frame (a spread, so CodeBlock's layout is untouched) */
+
+  /* day: white ground, black type, one red */
+  --bg: #ffffff;
+  --surface: #f4f4f2;
+  --ink: #111111;
+  --ink-2: rgba(17, 17, 17, 0.82);
+  --ink-3: rgba(17, 17, 17, 0.72);
+  --hair: rgba(17, 17, 17, 0.25);
+  --hair-strong: rgba(17, 17, 17, 0.5);
+  --accent: #d6001c;
+  --accent-strong: #a80016;
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #c40019;
+  --op-accent: #ff6b7a;
+  --op-accent-strong: #c40019;
+
+  /* code (CodeBlock): light grey, black ink, the red for keywords */
+  --code-bg: #f4f4f2; --code-plain: #111111; --code-kw: #c40019; --code-str: #0b6e44; --code-num: #7a4b00;
+  --code-com: #5a5a56; --code-doc: #3f5f48; --code-dtag: #1c5f58; --code-ann: #6e5a00; --code-fn: #1d44a8;
+  --code-type: #005f73; --code-prop: #7b2b78; --code-tag: #8a3a0a; --code-attr: #333330; --code-flag: #005f73; --code-var: #7b2b78; --code-err: #b3001a;
+}
+
+/* ── night: the same look on a black ground ───────────────────────────────────────────────────────────────────────── */
+:root[data-variant='night'] {
+  --bg: #0a0a0a;
+  --surface: #161616;
+  --ink: #ffffff;
+  --ink-2: rgba(255, 255, 255, 0.82);
+  --ink-3: rgba(255, 255, 255, 0.72);
+  --hair: rgba(255, 255, 255, 0.25);
+  --hair-strong: rgba(255, 255, 255, 0.5);
+  --accent: #ff3b4f;
+  --accent-strong: #ff6b7a;
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff6b6b;
+
+  --code-bg: #161616; --code-plain: #f2f2f2; --code-kw: #ff5468; --code-str: #6fd3a0; --code-num: #f0b45a;
+  --code-com: #9a9a96; --code-doc: #a2b8a2; --code-dtag: #7fd0c4; --code-ann: #d6c35a; --code-fn: #7aa7ff;
+  --code-type: #6fd0dd; --code-prop: #e08ad8; --code-tag: #f2a56b; --code-attr: #cfcfca; --code-flag: #6fd0dd; --code-var: #e08ad8; --code-err: #ff6b6b;
+}
+
+/* ── tones: a scene's whole ground. The same in both variants; declared after them so they win ─────────────────────── */
+:root[data-tone='red'] {
+  --bg: #d6001c;
+  --surface: #bf0019;
+  --ink: #ffffff;
+  --ink-2: rgba(255, 255, 255, 0.96);
+  --ink-3: rgba(255, 255, 255, 0.92);
+  --hair: rgba(255, 255, 255, 0.4);
+  --hair-strong: rgba(255, 255, 255, 0.7);
+  --accent: #ffffff;
+  --accent-strong: #ffe3e6;
+}
+:root[data-tone='black'] {
+  --bg: #111111;
+  --surface: #1c1c1c;
+  --ink: #ffffff;
+  --ink-2: rgba(255, 255, 255, 0.82);
+  --ink-3: rgba(255, 255, 255, 0.72);
+  --hair: rgba(255, 255, 255, 0.25);
+  --hair-strong: rgba(255, 255, 255, 0.5);
+  --accent: #ff3b4f;
+  --accent-strong: #ff6b7a;
+}
+:root[data-tone='grey'] {
+  --bg: #e6e6e2;
+  --surface: #f4f4f2;
+  --accent: #c40019; /* the day red is 4.3:1 on this grey: a shade darker */
+}
+:root[data-variant='night'][data-tone='black'] { --bg: #000000; --surface: #111111; }
+:root[data-variant='night'][data-tone='grey'] { --bg: #1e1e1e; --surface: #2a2a2a; --accent: #ff6b7a; }
+
+/* ── type: Helvetica-like, heavy, flush left ──────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-sans); font-weight: 800; letter-spacing: -0.045em; line-height: 0.9; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 500; letter-spacing: -0.015em; line-height: 1.12; }
+.t-numeral { font-family: var(--font-sans); font-weight: 800; letter-spacing: -0.06em; line-height: 0.8; font-variant-numeric: tabular-nums; }
+.t-meta { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-weight: 700; font-size: 24px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture: rules instead of cards ────────────────────────────────────────────────────────────────────────────── */
+/* a panel is a heavy rule above its content, with no ground and no outline */
+.panel { background: transparent; border: 0; border-top: var(--rule-weight) solid var(--ink); border-radius: 0; box-shadow: none; padding: 24px 0 0; }
+.rule.thin { height: 4px; }
+/* chips are labels in a square outline; the highlighted one is inverted */
+.chip { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.12em; color: var(--ink); }
+.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+/* emphasis: the accent, and an underline (on the red tone the accent is white, the underline still shows) */
+.mark { text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.14em; }
