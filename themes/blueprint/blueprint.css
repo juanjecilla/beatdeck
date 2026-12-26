@@ -1,0 +1,141 @@
+/*
+ * beatdeck · Blueprint theme.
+ *
+ * An engineering drawing. A cyanotype-blue sheet with a drafting grid and a sheet border, white linework, IBM Plex Sans in
+ * condensed capitals for statements, IBM Plex Mono for the annotations, square outlined panels with a dashed construction
+ * line, dimension lines with arrowheads for rules, one yellow for what matters. Variants: blue (the blueprint) and white
+ * (the whiteprint: blue ink on white paper, a red-line accent). One tone: navy, a deeper sheet that works on both.
+ *
+ * Fonts: IBM Plex Sans (variable, width axis) and IBM Plex Mono, both SIL OFL.
+ * npm: @fontsource-variable/ibm-plex-sans, @fontsource/ibm-plex-mono.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- blueprint` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource-variable/ibm-plex-sans/wdth.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+
+:root {
+  --font-sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): square, two-pixel linework, no shadow */
+  --radius: 0px;
+  --radius-pill: 0px;
+  --border: 2px;
+  --rule-weight: 2px;
+  --frame: var(--ink);
+  --shadow: none;
+
+  /* blue: the blueprint (the default) */
+  --bg: #0f4c81;
+  --surface: #0a3a69;
+  --ink: #ffffff;
+  --ink-2: #cfe6fb;
+  --ink-3: #a6d2f5;
+  --hair: rgba(255, 255, 255, 0.28);
+  --hair-strong: rgba(255, 255, 255, 0.6);
+  --accent: #ffe27a;
+  --accent-strong: #fff0b0;
+  --grid: rgba(255, 255, 255, 0.07);        /* the drafting grid, minor and major (decoration) */
+  --grid-major: rgba(255, 255, 255, 0.15);
+  --sheet: rgba(255, 255, 255, 0.7);        /* the sheet border (decoration) */
+
+  --ok: #7df5b8;
+  --warning: #ffe27a;
+  --fault: #ffb3a6;
+  --op-accent: #ffe27a;
+  --op-accent-strong: #0f4c81;
+
+  /* code (CodeBlock): a deeper blue frame, a yellow keyword */
+  --code-bg: #07264a; --code-plain: #e6f2ff; --code-kw: #ffe27a; --code-str: #9fe8b8; --code-num: #ffb48a;
+  --code-com: #7fb1dd; --code-doc: #9cc7ee; --code-dtag: #9fe8b8; --code-ann: #ffb48a; --code-fn: #8fe0ff;
+  --code-type: #d0b8ff; --code-prop: #ffa8d0; --code-tag: #ffb48a; --code-attr: #ffe27a; --code-flag: #8fe0ff; --code-var: #ffa8d0; --code-err: #ff9a9a;
+}
+
+/* ── white: the whiteprint. Blue ink on white paper; corrections in red ───────────────────────────────────────────── */
+:root[data-variant='white'] {
+  --bg: #f3f7fb;
+  --surface: #ffffff;
+  --ink: #0b3a6b;
+  --ink-2: #2a5a8a;
+  --ink-3: #41699a;
+  --hair: rgba(11, 58, 107, 0.22);
+  --hair-strong: rgba(11, 58, 107, 0.55);
+  --accent: #c0271c;
+  --accent-strong: #99190f;
+  --grid: rgba(11, 58, 107, 0.07);
+  --grid-major: rgba(11, 58, 107, 0.16);
+  --sheet: rgba(11, 58, 107, 0.7);
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+  --op-accent: #7fc4ff;
+  --op-accent-strong: #0b3a6b;
+
+  --code-bg: #0b2f57; --code-plain: #e6f2ff;
+}
+
+/* ── navy: a deeper sheet, for a section opener. Same on both variants (it follows them in the source, so it wins) ─── */
+:root[data-tone='navy'] {
+  --bg: #06203d;
+  --surface: #0a2d54;
+  --ink: #eaf4ff;
+  --ink-2: #bcd9f5;
+  --ink-3: #8fbbe6;
+  --hair: rgba(234, 244, 255, 0.28);
+  --hair-strong: rgba(234, 244, 255, 0.6);
+  --accent: #ffe27a;
+  --accent-strong: #fff0b0;
+  --grid: rgba(255, 255, 255, 0.06);
+  --grid-major: rgba(255, 255, 255, 0.13);
+  --sheet: rgba(234, 244, 255, 0.7);
+
+  --ok: #7df5b8;
+  --warning: #ffe27a;
+  --fault: #ffb3a6;
+}
+
+/* ── the stage: a drafting grid (24px minor, 120px major) and a sheet border 24px in ──────────────────────────────── */
+.stage {
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: 0 0, 0 0, 0 0, 0 0;
+  outline: 2px solid var(--sheet);
+  outline-offset: -24px;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-sans); font-weight: 600; font-stretch: 75%; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 400; letter-spacing: -0.01em; line-height: 1.24; }
+.t-numeral { font-family: var(--font-mono); font-weight: 500; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.t-meta { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-mono); font-size: 24px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+/* a short dimension line before the label */
+.t-eyebrow::before { content: ''; display: inline-block; width: 56px; height: 0; margin-right: 18px; vertical-align: 0.3em; border-top: 2px solid var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a panel is a box on the drawing, with a dashed construction line round it */
+.panel { outline: 1px dashed var(--hair-strong); outline-offset: 8px; }
+.chip { font-weight: 500; }
+.chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+/* a rule is a dimension line: a line with an arrowhead at each end */
+.rule { position: relative; height: 0; background: none; border-top: var(--rule-weight) solid currentColor; color: var(--ink); }
+.rule.accent { background: none; color: var(--accent); }
+.rule::before, .rule::after { content: ''; position: absolute; top: -8px; width: 0; height: 0; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.rule::before { left: 0; border-right: 16px solid currentColor; }
+.rule::after { right: 0; border-left: 16px solid currentColor; }
+
+/* emphasis: the accent colour, with a dashed underline like a callout */
+.mark { color: var(--accent); border-bottom: 3px dashed var(--accent); padding-bottom: 2px; }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); the dashed construction line goes in outline */
+.bd-code { outline: 1px dashed var(--hair-strong); outline-offset: 8px; }
