@@ -83,7 +83,7 @@ export default defineDeck({ id: 'my-talk', title: '…', lang: 'en', scenes: SCE
 - **Fonts.** Each `fonts` entry is a `document.fonts.load` spec, `[italic] <weight> <size>px <family>`; the gallery fails when no loaded face of that weight and style backs it.
 - **Docs.** A README, with a "checked YYYY-MM-DD" next to its links; in the repository, the font packages are dependencies.
 
-The check cascades the CSS the way a browser does (by specificity, then source order), so it tests what a scene actually shows.
+The check cascades the CSS the way a browser does (`!important` first, then specificity, then source order), so it tests what a scene actually shows.
 
 ## Make a theme
 
