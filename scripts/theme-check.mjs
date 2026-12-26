@@ -96,11 +96,14 @@ const ROOT = /^:root(?![\w-])/i; // a pseudo-class name is case-insensitive: :RO
  * `:root[data-x~=y]`, `:root:not(…)`, a repeated attribute); undefined when it is not about :root at all.
  * A repeated attribute (`[data-x=y][data-x=y]`) is not placed: the browser counts each one in the specificity, which this
  * map of attribute → value cannot keep, and `[data-x=y][data-x=z]` matches nothing.
+ * The whitespace around the parts is CSS whitespace (space, tab, LF, CR, FF) and nothing else: a no-break space before the
+ * name is part of the name (no element has that attribute), so the selector is not placed, and next to an unquoted value
+ * it is part of the value.
  */
 export function rootConds(selector) {
   if (!ROOT.test(selector)) return undefined;
   const rest = selector.slice(':root'.length);
-  const attr = /\[\s*([\w-]+)\s*=\s*(?:'([^']*)'|"([^"]*)"|([^\s\]'"=]+))\s*\]/y;
+  const attr = /\[[ \t\r\n\f]*([\w-]+)[ \t\r\n\f]*=[ \t\r\n\f]*(?:'([^']*)'|"([^"]*)"|([^ \t\r\n\f\]'"=]+))[ \t\r\n\f]*\]/y;
   const conds = {};
   while (attr.lastIndex < rest.length) {
     const m = attr.exec(rest);
@@ -203,10 +206,40 @@ export function resolveVars(value, tokens, depth = 0) {
   }
 }
 
+// ── what JS calls a space and CSS does not ─────────────────────────────────────────────────────────────────────────
+/**
+ * Characters that JS reads as whitespace (`\s`, `trim()`) and CSS does not: U+000B, U+00A0, U+1680, U+2000–U+200A,
+ * U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF. CSS reads each as part of the name or value next to it, so every regex
+ * here that uses `\s` would read such a stylesheet differently from a browser (Chromium, checked 2026-12-26: `:root[\u00A0data-x=y]`
+ * matches nothing, `--x\u00A0: 1` declares another property, `!\u00A0important` is not important). Theme CSS needs none of
+ * them outside a string or a comment, so one of them there is an error, whichever regex would have met it.
+ */
+const NON_CSS_SPACE = /[\u000B\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/g;
+const SPACE_NAMES = { '\u000B': 'vertical tab', '\u00A0': 'no-break space', '\u2028': 'line separator', '\u2029': 'paragraph separator', '\u202F': 'narrow no-break space', '\u3000': 'ideographic space', '\uFEFF': 'byte-order mark' };
+const COMMENT_OR_STRING = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'/g;
+
+/** Those characters in `css`, outside strings and comments, one entry per character: { code: 'U+00A0', name, line (the first), count }. */
+export function nonCssWhitespace(css) {
+  const text = css.replace(COMMENT_OR_STRING, (m) => m.replace(/[^\n]/g, ' ')); // a string or comment keeps its lines and loses its characters
+  const found = new Map();
+  for (const m of text.matchAll(NON_CSS_SPACE)) {
+    if (m.index === 0 && m[0] === '\uFEFF') continue; // a byte-order mark at the very start is dropped when a stylesheet is decoded (PostCSS does too)
+    const code = `U+${m[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
+    const seen = found.get(code);
+    if (seen) seen.count++;
+    else found.set(code, { code, name: SPACE_NAMES[m[0]] ?? 'space character', line: text.slice(0, m.index).split('\n').length, count: 1 });
+  }
+  return [...found.values()];
+}
+/** The error for one entry of nonCssWhitespace; `file` starts the message (demo.css). */
+const spaceError = (file, x) => `${file}:${x.line}: ${x.code} (${x.name}) outside a string or comment${x.count > 1 ? `, ${x.count} times` : ''}: CSS does not read it as a space, so it joins the name or value next to it (usually a paste accident): use a normal space`;
+
 // ── the audit ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** A variant entry as defineDeck takes it, with at least one value. A malformed one is contractLint's error, never an exception here. */
 const isVariant = (v) => !!v && typeof v === 'object' && typeof v.attr === 'string' && Array.isArray(v.values) && v.values.length > 0 && v.values.every((x) => typeof x === 'string');
 const isPair = (p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'string');
+/** A variant's attribute as a browser matches it: names ignore case in an HTML document (getAttribute, setAttribute and selectors agree), and rootConds lower-cases the CSS side. */
+const attrKey = (v) => v.attr.toLowerCase();
 
 /**
  * Contrast of one theme. `blocks` = rootBlocks of neutral, kit and the theme, in cascade order. `manifest` = theme.json
@@ -217,7 +250,7 @@ const isPair = (p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeo
 export function contrastAudit(blocks, manifest) {
   const variants = Object.values(manifest.variants ?? {}).filter(isVariant);
   const tones = [null, ...new Set(blocks.map((b) => b.conds['data-tone']).filter(Boolean))];
-  const looks = variants.reduce((acc, v) => acc.flatMap((c) => v.values.map((val) => ({ ...c, [v.attr]: val }))), [{}]);
+  const looks = variants.reduce((acc, v) => acc.flatMap((c) => v.values.map((val) => ({ ...c, [attrKey(v)]: val }))), [{}]);
   const decorative = new Set(Array.isArray(manifest.contrast?.decorative) ? manifest.contrast.decorative : []);
   const extra = Array.isArray(manifest.contrast?.pairs) ? manifest.contrast.pairs.filter(isPair) : [];
   const opGround = parseColor(OP_GROUND);
@@ -302,6 +335,7 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
   }
 
   for (const sel of unsupportedRootRules(css)) errors.push(`${name}.css: \`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] (each attribute once) at the top level`);
+  for (const x of nonCssWhitespace(css)) errors.push(spaceError(`${name}.css`, x));
   const blocks = rootBlocks(css);
   const base = new Set(blocks.filter((b) => !Object.keys(b.conds).length).flatMap((b) => Object.keys(b.decls)));
   for (const k of [...BASE_TOKENS, ...CODE_TOKENS]) need(base.has(k), `${name}.css: --${k} is not declared in a plain :root rule (a theme sets every base and code token itself)`);
@@ -309,7 +343,7 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
 
   for (const v of Object.values(variantsOk ? manifest.variants : {}).filter(isVariant)) for (const val of v.values) {
     if (val === v.default) continue;
-    need(blocks.some((b) => b.conds[v.attr] === val), `${name}.css: no :root[${v.attr}='${val}'] rule: the variant "${val}" changes nothing`);
+    need(blocks.some((b) => b.conds[attrKey(v)] === val), `${name}.css: no :root[${v.attr}='${val}'] rule: the variant "${val}" changes nothing`);
   }
   if (manifest.tones) need(blocks.some((b) => b.conds['data-tone']), `${name}.css: theme.json says "tones": true but no :root[data-tone='…'] rule exists`);
 
@@ -369,7 +403,8 @@ function checkCssFile(file, themesDir) {
   ];
   const a = contrastAudit(blocks, { variants });
   const unplaced = unsupportedRootRules(css).map((sel) => `\`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] (each attribute once) at the top level`);
-  return { name: basename(file), errors: [...unplaced, ...a.failures.map((f) => `contrast ${f}`)], warnings: [], notes: a.notes, checked: a.checked, looks: a.looks, tones: a.tones };
+  const spaces = nonCssWhitespace(css).map((x) => spaceError(basename(file), x));
+  return { name: basename(file), errors: [...unplaced, ...spaces, ...a.failures.map((f) => `contrast ${f}`)], warnings: [], notes: a.notes, checked: a.checked, looks: a.looks, tones: a.tones };
 }
 
 function main(argv) {

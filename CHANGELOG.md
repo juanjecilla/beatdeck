@@ -15,7 +15,7 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   (every base and `--code-*` token, the five type roles, the variants it declares, `index.ts`, README) and checks WCAG AA contrast
   (4.5:1) of every text token (ink, accent, and the status colours ok/warning/fault) for every variant × tone, `CodeBlock`
   colours on `--code-bg` and the operator-UI accent. It reads hex and `rgb()` colours (numbers or percentages), `var()` fallbacks
-  and `:root[data-x=y]` conditions (attribute and `:root` names ignore case, as in a browser; values do not), and reports what it cannot place (`:root.dark`, a repeated attribute, a `:root` rule inside `@media`, a colour with
+  and `:root[data-x=y]` conditions (attribute and `:root` names ignore case, in theme.json's `attr` as in the CSS, as in a browser; values do not; whitespace is space, tab, line feed, carriage return and form feed only, so a no-break space or any other space CSS does not know is an error outside a string or comment, never read as a space), and reports what it cannot place (`:root.dark`, a repeated attribute, a `:root` rule inside `@media`, a colour with
   missing channels) instead of guessing. A token declared `!important` is read as the browser reads it: it beats every normal declaration of that token. `--code-bg` must be opaque (a `CodeBlock` can sit on the stage, a panel or a sheet); a translucent `--surface` is read as it sits on `bg`. Tests:
   `tests/unit/theme-check.test.mjs`. From 0.9.x run `npm run upgrade` twice to get the script: the first run still executes the
   old `upgrade.mjs`, which does not know `scripts/theme-check.mjs`; the second copies it.

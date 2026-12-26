@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, parseColor, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules } from '../../scripts/theme-check.mjs';
+import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, nonCssWhitespace, parseColor, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules } from '../../scripts/theme-check.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
 const ABS = (hex) => parseColor(hex);
@@ -107,6 +107,75 @@ test('rootConds: names a browser matches case-insensitively are read that way (a
     const r = contrastAudit(rootBlocks(`${base} ${spelled} { --ink: #f0f0f0; }`), manifest);
     assert.ok(r.failures.some((f) => /^night \/ default: ink on bg/.test(f)), `${spelled}\n${r.failures.join('\n')}`);
   }
+});
+
+test('a variant attr in theme.json is read the way the CSS side is: attribute names ignore case, in the audit and in the contract check (R55)', () => {
+  // R52 made :root[DATA-VARIANT=night] and :root[data-variant=night] one rule; theme.json must be read the same way, or an
+  // `attr: "DATA-VARIANT"` (which getAttribute/setAttribute and a selector treat as data-variant) stops matching its rules
+  const upper = { variants: { look: { attr: 'DATA-VARIANT', values: ['day', 'night'], default: 'day' } } };
+  for (const m of [manifest, upper]) for (const spelled of ['data-variant', 'DATA-VARIANT']) {
+    const r = contrastAudit(rootBlocks(`${css(tokens())} :root[${spelled}='night'] { --ink: #f0f0f0; }`), m);
+    assert.ok(r.failures.some((f) => /^night \/ default: ink on bg/.test(f)), `theme.json ${m.variants.look.attr}, css ${spelled}\n${r.failures.join('\n')}`);
+  }
+  const g = good();
+  const upperJson = { ...g.manifest, variants: { look: { ...g.manifest.variants.look, attr: 'DATA-VARIANT' } } };
+  assert.deepEqual(lint({ manifest: upperJson }).errors, []); // the night rule is there, spelled data-variant
+  assert.ok(lint({ manifest: upperJson, css: g.css.replace(NIGHT, '') }).errors.some((m) => m.includes("'night'")), 'with no night rule at all it is still an error');
+});
+
+test('rootConds: CSS whitespace is space, tab, line feed, carriage return and form feed; any other space belongs to a name or a value (R56)', () => {
+  const NB = '\u00A0';
+  // Chromium (checked 2026-12-26): all of these match <html data-tone="x">
+  for (const ws of [' ', '\t', '\n', '\r', '\f', ' \t\r\n\f']) assert.deepEqual(rootConds(`:root[${ws}data-tone${ws}=${ws}x${ws}]`), { 'data-tone': 'x' }, JSON.stringify(ws));
+  // none of these does: the character is part of the attribute name, which no element has
+  for (const stray of [NB, '\u000B', '\u2003', '\u3000', '\uFEFF']) {
+    for (const bad of [`:root[${stray}data-tone=x]`, `:root[data-tone${stray}=x]`]) assert.equal(rootConds(bad), null, JSON.stringify(bad));
+  }
+  // or of the value: a value that is not "x", which no tone of the theme is
+  assert.deepEqual(rootConds(`:root[data-tone=${NB}x]`), { 'data-tone': `${NB}x` });
+  assert.deepEqual(rootConds(`:root[data-tone=x${NB}]`), { 'data-tone': `x${NB}` });
+  assert.deepEqual(rootConds(`:root[data-tone='${NB}x']`), { 'data-tone': `${NB}x` });
+  // so a rule the browser never applies is reported and not applied: the night look keeps the day ink, which is sound
+  const rule = `:root[${NB}data-variant='night'] { --ink: #f0f0f0; }`;
+  assert.deepEqual(unsupportedRootRules(rule), [`:root[${NB}data-variant='night']`]);
+  assert.deepEqual(contrastAudit(rootBlocks(`${css(tokens())} ${rule}`), manifest).failures, []);
+});
+
+test('nonCssWhitespace: the spaces JS reads as space and CSS does not, outside strings and comments (R56)', () => {
+  const NB = '\u00A0';
+  assert.deepEqual(nonCssWhitespace(`:root { --ink: #111; }\n.a { color:${NB}red; }`), [{ code: 'U+00A0', name: 'no-break space', line: 2, count: 1 }]);
+  assert.deepEqual(nonCssWhitespace(`.a {${NB}}${NB}\n.b {\u000B}`).map((x) => [x.code, x.line, x.count]), [['U+00A0', 1, 2], ['U+000B', 2, 1]]);
+  assert.deepEqual(nonCssWhitespace('\uFEFF:root { --ink: #111 }'), []); // a BOM at the very start is dropped when a stylesheet is decoded
+  assert.equal(nonCssWhitespace(':root { --ink: #111 }\n\uFEFF.a { }')[0].name, 'byte-order mark'); // anywhere else it is part of a name
+  // CSS keeps these as text inside a string or a comment, so they are fine there, and the line numbers do not move
+  assert.deepEqual(nonCssWhitespace(`/* a${NB}\nb */ .a::after { content: "${NB}"; } .b::before { content: '\\'${NB}'; }`), []);
+  assert.deepEqual(nonCssWhitespace(`/* one\ntwo */\n.a { color:${NB}red }`).map((x) => x.line), [3]);
+  // ASCII whitespace and other characters are untouched; a comment that never closes runs to the end of the file
+  assert.deepEqual(nonCssWhitespace('.a {\tcolor:\tred;\r\n\f}\n.é { content: "→" }'), []);
+  assert.deepEqual(nonCssWhitespace(`.a { } /* ${NB}`), []);
+});
+
+test('theme:check says where a stray no-break space is, in a theme folder and in a bare .css file (R56)', () => {
+  const NB = '\u00A0';
+  const e = lint({ css: `${good().css}\n.panel { padding:${NB}8px }` }).errors;
+  assert.ok(e.some((m) => m.startsWith('demo.css:2: U+00A0 (no-break space)') && m.includes('outside a string or comment')), e.join('\n'));
+  assert.deepEqual(lint({ css: `${good().css}\n.panel::after { content: "${NB}" }` }).errors, []); // as text it is fine
+  // the forms the other `\s` in the checker would have read as plain spaces; Chromium (checked 2026-12-26): another property, a value that is no colour, not important
+  for (const decl of [`--ink${NB}: #ffffff`, `--ink:${NB}#ffffff`, `--ink: #ffffff !${NB}important`]) {
+    assert.ok(lint({ css: `${good().css} :root { ${decl}; }` }).errors.some((m) => m.includes('U+00A0')), decl);
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'bd-themecheck-ws-'));
+  try {
+    mkdirSync(join(dir, 'themes'));
+    cpSync(join(repo, 'themes/neutral.css'), join(dir, 'themes/neutral.css'));
+    const file = join(dir, 'x.css');
+    writeFileSync(file, `${good().css}\n.panel { padding:${NB}8px }`);
+    const r = spawnSync(process.execPath, [join(repo, 'scripts/theme-check.mjs'), file, '--themes-dir', join(dir, 'themes')], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /x\.css:2: U\+00A0 \(no-break space\)/);
+    writeFileSync(file, good().css);
+    assert.equal(spawnSync(process.execPath, [join(repo, 'scripts/theme-check.mjs'), file, '--themes-dir', join(dir, 'themes')], { cwd: dir, encoding: 'utf8' }).status, 0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('cascade: more conditions win over source order, then later wins', () => {
