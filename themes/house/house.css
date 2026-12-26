@@ -1,0 +1,130 @@
+/*
+ * beatdeck · House theme.
+ *
+ * The look of the talks' landing site: a developer-docs page. A faint technical grid, soft 14 px cards, mono labels, one
+ * signal green (#00c971) used as a fill (the highlighter, the active chip, the blinking caret) and Space Grotesk
+ * headlines. Two variants (day, night) and one tone (green: the whole stage in the signal colour, for a section opener).
+ *
+ * Harvested from landing/index.html of the talks repository.
+ *
+ * The signal green is too light to be text on a light ground (2.2:1 on white). So day has two greens: --accent, a deep
+ * green for text and thin strokes, and --hl, the signal green, for fills that carry near-black ink (--hl-ink, 8.6:1).
+ *
+ * Fonts: Space Grotesk, JetBrains Mono (SIL OFL). Local npm packages.
+ *
+ * Contract (themes/README.md): every token below is hex or rgba() so that `npm run theme:check -- house` can read it;
+ * a text colour outside :root is a var().
+ */
+@import '@fontsource-variable/space-grotesk';
+
+:root {
+  --font-sans: 'Space Grotesk Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): soft cards, hairline outlines */
+  --radius: 14px;
+  --radius-pill: 999px;
+  --border: 1px;
+  --rule-weight: 3px;
+  --frame: var(--hair-strong);
+  --shadow: 0 1px 2px rgba(20, 22, 28, 0.04), 0 8px 26px rgba(20, 22, 28, 0.06);
+  --glow: none;
+
+  /* day */
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --ink: #15171c;
+  --ink-2: #3d424d;
+  --ink-3: #646a77;
+  --hair: #e4e4df;
+  --hair-strong: #d3d3cc;
+  --accent: #007a3b;
+  --accent-strong: #00602e;
+  --hl: #00c971;
+  --hl-ink: #04140c;
+  --grid: rgba(21, 23, 28, 0.05);
+
+  --ok: #007a3b;
+  --warning: #8a5300;
+  --fault: #c5221f;
+  --op-accent: #00c971;
+  --op-accent-strong: #007a3b;
+
+  /* code (CodeBlock): a dark frame in both variants, in the signal green and cool neutrals */
+  --code-bg: #0e1116; --code-plain: #e9ecf1; --code-kw: #00c971; --code-str: #f5c26b; --code-num: #8ab4ff;
+  --code-com: #8b94a3; --code-doc: #98a2b3; --code-dtag: #6ee7b7; --code-ann: #e5b8ff; --code-fn: #7dd3fc;
+  --code-type: #67e8f9; --code-prop: #c4b5fd; --code-tag: #34d399; --code-attr: #f5c26b; --code-flag: #7dd3fc; --code-var: #c4b5fd; --code-err: #ff7b7b;
+}
+
+/* ── night ────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-variant='night'] {
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 40px rgba(0, 0, 0, 0.4);
+  --glow: 0 0 0 1px rgba(0, 201, 113, 0.4), 0 0 24px -6px rgba(0, 201, 113, 0.55);
+
+  --bg: #0a0c0f;
+  --surface: #13161c;
+  --ink: #e9ecf1;
+  --ink-2: #b9c0cc;
+  --ink-3: #8b94a3;
+  --hair: #232832;
+  --hair-strong: #2e343f;
+  --accent: #00c971;
+  --accent-strong: #00a85d;
+  --grid: rgba(233, 236, 241, 0.04);
+
+  --ok: #00c971;
+  --warning: #ffbd2e;
+  --fault: #ff6b6b;
+}
+
+/* ── green: a scene's whole ground. The same in both variants; declared after them so it wins ────────────────────── */
+:root[data-tone='green'] {
+  --shadow: none;
+  --glow: none;
+
+  --bg: #00c971;
+  --surface: #e3fbee;
+  --ink: #04140c;
+  --ink-2: #0b2a1a;
+  --ink-3: #124428;
+  --hair: rgba(4, 20, 12, 0.25);
+  --hair-strong: rgba(4, 20, 12, 0.5);
+  --accent: #04140c;
+  --accent-strong: #04140c;
+  /* the highlighter turns to inverse video: near-black with green ink */
+  --hl: #04140c;
+  --hl-ink: #00c971;
+  --grid: rgba(4, 20, 12, 0.1);
+
+  /* status is text on this ground: only near-black reads on the signal green, so the three differ by tint */
+  --ok: #042819;
+  --warning: #2e1f00;
+  --fault: #460f0c;
+}
+
+/* ── the stage: a technical grid that fades out towards the bottom, as on the site ────────────────────────────────── */
+.stage {
+  background-image:
+    radial-gradient(120% 80% at 50% 0%, transparent 30%, var(--bg) 78%),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 100% 100%, 64px 64px, 64px 64px;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.04em; line-height: 0.94; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 500; letter-spacing: -0.03em; line-height: 1.12; }
+.t-numeral { font-family: var(--font-sans); font-weight: 300; letter-spacing: -0.05em; line-height: 0.8; font-variant-numeric: tabular-nums; }
+.t-meta { font-family: var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-mono); font-size: 24px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.panel { padding: 30px 34px; }
+.chip.on { color: var(--hl-ink); background: var(--hl); border-color: var(--hl); box-shadow: var(--glow); }
+.rule.accent { background: var(--hl); }
+
+/* emphasis: a highlighter in the signal green with near-black ink (inverse on the green tone) */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.16em; border-radius: 0.14em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* the blinking caret of the site's hero: <span className="caret cursor" /> after the last word of a statement */
+.caret { display: inline-block; width: 0.56ch; height: 0.88em; margin-left: 0.06em; vertical-align: -0.06em; background: var(--hl); box-shadow: var(--glow); }
