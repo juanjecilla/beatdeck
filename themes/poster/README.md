@@ -2,8 +2,10 @@
 
 A series of posters. Every scene owns a full-bleed colour (a **tone**), type is a high-contrast serif (Fraunces), code, terminal output and screenshots live on cream **sheets** with a hard shadow, and a giant outlined number sits behind the content.
 
-![Day variant: title, section, code, screenshot, night beat, closing](../../docs/media/themes/poster-day.png)
-![Night variant](../../docs/media/themes/poster-night.png)
+![Day variant, the gallery deck: title, section on violet, quote on sun, code and terminal on sheets, diagram, furniture on coral, status](../../docs/media/themes/poster-day.png)
+![Night variant, the gallery deck](../../docs/media/themes/poster-night.png)
+
+The sheets above are the gallery deck every theme is shot with. The poster's own demo deck ([`examples/poster/`](../../examples/poster/)) has a screenshot on a sheet too: [day](../../docs/media/themes/poster-demo-day.png), [night](../../docs/media/themes/poster-demo-night.png).
 
 ## When to use it
 
@@ -27,7 +29,7 @@ Shared with every theme, in [`../kit/`](../kit/): the furniture classes (`.panel
 
 ## Use it
 
-A talk made from beatdeck already has `themes/kit/` and `themes/poster/` (an older one: copy both folders, then `npm install @fontsource-variable/fraunces`). In `deck/index.tsx`, import `beatdeck` first so the engine's CSS loads before the theme's:
+A new talk: `npm run init -- --theme poster` does all of this and keeps no other theme's fonts. A talk made from beatdeck already has `themes/kit/` and `themes/poster/` (an older one: copy both folders, then `npm install @fontsource-variable/fraunces`; see [themes/README.md](../README.md#use-a-theme)). In `deck/index.tsx`, import `beatdeck` first so the engine's CSS loads before the theme's:
 
 ```tsx
 import { defineDeck } from 'beatdeck';
@@ -93,13 +95,14 @@ Add or change a tone in `poster.css`:
 :root[data-variant='night'][data-tone='mint'] { --accent: #7be0b1; }
 ```
 
-Light-ink tones must restate the ink tokens; dark-ink tones only need `--bg` and `--accent`. **Then run `npm run theme:check -- poster`**: it cascades the rules the way the browser does, for both variants and every tone, and fails on any text pair under 4.5:1 (WCAG AA).
+Light-ink tones must restate the ink tokens; dark-ink tones only need `--bg` and `--accent`. If it is a tone the gallery should show, add it to `"tones"` in `theme.json` (scene id → tone). **Then run `npm run theme:check -- poster`**: it cascades the rules the way the browser does, for both variants and every tone, and fails on any text pair under 4.5:1 (WCAG AA).
 
 ## Gotchas (each one cost time once)
 
 - **Fraunces draws the digit `1` like a lowercase `l`.** "a11y" reads "ally", "2001" reads "200l". Set such words in the sans: `<span className="sans-word">a11y</span>`.
 - **Tracking.** Fraunces at display size wants `letter-spacing` around −0.02em; tighter and words run together (the theme sets −0.018em plus a little word-spacing).
 - **Sheets restyle their children.** `.sheet` (and `.panel`) redefine `--ink`, `--accent` and `--bg` so a `Terminal` inside reads the sheet's colours, not the tone's. Do not put tone-coloured text on a sheet.
+- **Status colours on a sheet are not the tone's.** Night's `--ok`, `--warning` and `--fault` are bright and unreadable on cream (about 1.6:1), so `.sheet` and `.panel` re-scope them to `--sheet-ok`, `--sheet-warning` and `--sheet-fault` (dark green, brown, red). Because a sheet changes the ground, `theme.json` sets `contrast.surface` to `false` and lists the sheet's pairs, status colours included; the checker refuses a theme that does that and forgets them.
 - **The code frame keeps a 1 px border.** `CodeBlock` sizes its text assuming it. The theme draws the heavier stroke as a `box-shadow` spread instead; do the same if you restyle it.
 - **Status colours on a tone.** `--ok`, `--warning` and `--fault` are text on the tone's ground, so each tone restates them (dark ones on light grounds, light ones on dark grounds) and `npm run theme:check -- poster` checks all of them in every tone. Coral is so strong that only near-black passes there: put status on a sheet (`.sheet` and `.panel` use their own `--sheet-*` colours), or keep it off coral scenes.
 - **The numeral is decoration.** Render it inside `<StagePicture>` (hidden from assistive technology) and hide it on scenes where it collides with content (`hideOn`).
