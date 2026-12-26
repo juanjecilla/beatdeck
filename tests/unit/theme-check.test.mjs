@@ -827,6 +827,22 @@ test('contractLint: a darkVariant in theme.json needs `export const darkVariant`
   assert.deepEqual(lint({ manifest, indexTs: `${g.indexTs}\nexport const darkVariant = 'night';` }).errors, []);
   assert.deepEqual(lint().errors, [], 'a theme without a darkVariant needs no such export');
 });
+// R47: starfield and western exported `theme.darkVariant` from an index.ts whose theme.json has no such key. Nothing in this repo type-checked
+// those modules, so the first sign was TS2339 in a talk that picked either theme. A module may only read the keys its theme.json declares.
+test('contractLint: index.ts may read only the theme.json keys that exist (a missing one fails `tsc` in the talk that picks the theme)', () => {
+  const g = good();
+  const reads = `${g.indexTs}\nimport theme from './theme.json';\nexport const darkVariant: string | undefined = theme.darkVariant;`;
+  const e = lint({ indexTs: reads }).errors;
+  assert.ok(e.some((m) => m.includes('index.ts') && m.includes('theme.darkVariant') && m.includes('theme.json')), e.join('\n'));
+  assert.deepEqual(lint({ manifest: { ...g.manifest, darkVariant: 'night' }, indexTs: reads }).errors, [], 'a key theme.json declares is fine');
+  assert.deepEqual(lint({ indexTs: `${g.indexTs}\nimport theme from './theme.json';\nexport const f2: string[] = theme.fonts;` }).errors, [], 'fonts is always declared');
+  const imp = `${g.indexTs}\nimport theme from './theme.json';`;
+  const two = lint({ indexTs: `${imp}\nexport const a = theme.nope; export const b = theme.nope; export const c = theme.alsoNope;` }).errors.filter((m) => m.includes('index.ts: reads'));
+  assert.equal(two.length, 2, 'one message per missing key, not per read');
+  assert.deepEqual(lint({ indexTs: `${imp}\n// theme.nope in a comment\n/* theme.nope too */\nexport const u = 'https://x.test/theme.nope';` }).errors.filter((m) => m.includes('index.ts: reads')).length, 0, 'comments are not reads');
+  const renamed = lint({ indexTs: `${g.indexTs}\nimport manifest from './theme.json';\nexport const x = manifest.nope;` }).errors;
+  assert.ok(renamed.some((m) => m.includes('manifest.nope')), 'the default import may have any local name');
+});
 test('contractLint: "tones": true (the shape before the gallery) is a warning, not an error, and still needs tone rules', () => {
   const g = good();
   const withTone = `${g.css} :root[data-tone='sun'] { --bg: #ffffff; }`;

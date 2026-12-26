@@ -65,6 +65,13 @@ test('the gallery never puts a path into generated source between hand-typed quo
   assert.doesNotMatch(v, /"\$\{dir\}/, 'a path in "${dir}..." breaks on a quote in the checkout\'s path');
 });
 
+// R47: tsconfig did not include themes/, and only poster's module is imported by anything in this repo, so 23 theme modules were never type-checked.
+// starfield and western read `theme.darkVariant` from a theme.json that has none: a talk that picked either failed `npm run build` with TS2339.
+test('tsconfig type-checks themes/, so a theme module that does not compile fails `npm run typecheck` here and not in a talk', () => {
+  const { include } = JSON.parse(read('tsconfig.json'));
+  assert.ok(include.includes('themes'), `tsconfig.json include is ${JSON.stringify(include)}: it must list "themes"`);
+});
+
 // R46: export and verify cleared their output directory before startServer refused a busy port, so a busy port cost the previous
 // run's evidence. The port is checked before the first deletion, in the multi-locale branch too.
 for (const script of ['export', 'verify']) {

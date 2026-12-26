@@ -56,6 +56,9 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   directory where a failed run keeps its frames (it deleted the previous previews and then reported the output as unchanged), and a
   failed run keeps its beat frames as well as its contact sheets; `npm run upgrade` removes the repo-only `gallery` script that an
   older upgrader added to a talk without the file it runs. Regression R46.
+- Fix: `npm run typecheck` compiles the theme modules (`tsconfig.json` includes `themes/`), and `theme:check` fails an `index.ts` that
+  reads a key its `theme.json` does not declare. Before, only poster's module was ever type-checked here, so `init --theme <name>`
+  could write a talk whose `npm run build` stopped on TS2339. Regression R47.
 - Fix (poster): the night variant's `--ok`, `--warning` and `--fault` were about 1.6:1 on a cream sheet. Sheets now use their own
   status colours.
 - The skill asks the agent, when the speaker gave no brand and named no theme, to offer 2–3 themes from the collection with their

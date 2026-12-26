@@ -16,7 +16,7 @@
 //   · <name>.css declares, in plain `:root`, the base tokens and all 17 --code-* tokens, and the five type roles;
 //     outside `:root` a text colour (`color:`) is a var(), never a literal, so that the contrast check sees it
 //     (a literal that is not text, or not meant to be read, carries a `/* decorative */` comment after it)
-//   · index.ts imports neutral.css → kit/kit.css → ./<name>.css, and exports fonts and variants (and darkVariant when theme.json has one)
+//   · index.ts imports neutral.css → kit/kit.css → ./<name>.css, and exports fonts and variants (and darkVariant when theme.json has one), and reads only keys theme.json declares
 //   · every font spec is "[italic] <weight> <size>px <family>"; every text colour outside :root is a var() (or inherit/currentColor/unset)
 //   · every non-default variant value has a [data-variant='…'] rule; a theme with `tones` has [data-tone='…'] rules
 //   · README.md; links in it carry "checked YYYY-MM-DD"
@@ -697,6 +697,15 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
     `index.ts: must import ../neutral.css, then ../kit/kit.css, then ./${name}.css, in that order`);
   need(/export\s+const\s+fonts\b/.test(indexTs) && /export\s+const\s+variants\b/.test(indexTs), 'index.ts: must export `fonts` and `variants`');
   if (manifest.darkVariant) need(/export\s+const\s+darkVariant\b/.test(indexTs), 'index.ts: theme.json names a darkVariant, so index.ts must `export const darkVariant` (init imports it into the deck)');
+  // index.ts may read only the keys theme.json declares: `theme.darkVariant` on a manifest without one is TS2339 in the talk that picks the theme (R47)
+  const code = indexTs.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const bound = /import\s+([A-Za-z_$][\w$]*)\s+from\s+['"]\.\/theme\.json['"]/.exec(code)?.[1];
+  if (bound) {
+    const reads = code.replace(/'[^'\n]*'|"[^"\n]*"/g, '""'); // './theme.json' is not a read of theme.json
+    for (const key of new Set([...reads.matchAll(new RegExp(`\\b${bound}\\.([A-Za-z_$][\\w$]*)`, 'g'))].map((m) => m[1]))) {
+      need(key in manifest, `index.ts: reads ${bound}.${key}, but theme.json has no "${key}" (TypeScript rejects it in a talk that picks this theme: drop the read or declare the key)`);
+    }
+  }
 
   need(readme != null, 'README.md is missing');
   if (readme && /https?:\/\//.test(readme)) need(/checked\s+20\d\d-\d\d-\d\d/i.test(readme), 'README.md has links but no "checked YYYY-MM-DD"');
