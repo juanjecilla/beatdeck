@@ -1,0 +1,31 @@
+{
+  "name": "arcade",
+  "title": "Arcade",
+  "summary": "An arcade screen: neon on indigo, a double pixel frame, Press Start 2P capitals, RPG dialog panels; or a green handheld LCD.",
+  "packages": [
+    "@fontsource/press-start-2p",
+    "@fontsource-variable/pixelify-sans"
+  ],
+  "fonts": [
+    "400 100px \"Press Start 2P\"",
+    "500 32px \"Pixelify Sans Variable\"",
+    "500 32px \"JetBrains Mono Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["cabinet", "handheld"],
+      "default": "cabinet"
+    }
+  },
+  "darkVariant": "cabinet",
+  "room": "both",
+  "tones": {
+    "02": "flash",
+    "07": "flash"
+  },
+  "contrast": {
+    "pairs": []
+  }
+}

@@ -1,0 +1,159 @@
+/*
+ * beatdeck · Arcade theme.
+ *
+ * An arcade screen. A deep indigo field with a double pixel frame, neon pink, cyan and yellow, Press Start 2P for the
+ * big words, Pixelify Sans for sentences, RPG-style panels with notched corners, a segmented bar for rules and score-board
+ * emphasis. Variants: cabinet (neon on indigo, the default) and handheld (a four-shade green LCD). One tone: flash, an
+ * inverted screen (yellow on cabinet, dark LCD on handheld) for a "continue?" section opener.
+ *
+ * Fonts: Press Start 2P and Pixelify Sans (SIL OFL). npm: @fontsource/press-start-2p, @fontsource-variable/pixelify-sans.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- arcade` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource/press-start-2p/latin-400.css';
+@import '@fontsource-variable/pixelify-sans';
+
+:root {
+  --font-sans: 'Pixelify Sans Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;      /* code stays a readable mono */
+  --font-display: 'Press Start 2P', 'Pixelify Sans Variable', monospace;
+
+  /* shape (themes/kit/kit.css): square, thick pixel lines, a hard shadow */
+  --radius: 0px;
+  --radius-pill: 0px;
+  --border: 4px;
+  --rule-weight: 8px;
+  --frame: var(--ink);
+  --shadow: 8px 8px 0 var(--shade);
+
+  /* cabinet: neon on indigo (the default) */
+  --bg: #0b0b2a;
+  --surface: #15153f;
+  --ink: #ffffff;
+  --ink-2: #d6d6ff;
+  --ink-3: #a9a9e8;
+  --hair: rgba(255, 255, 255, 0.22);
+  --hair-strong: rgba(255, 255, 255, 0.55);
+  --accent: #ffe600;
+  --accent-strong: #fff59d;
+  --shade: #ff2e97;          /* the hard shadow behind panels and words (decoration) */
+  --frame-a: #00f0ff;        /* the outer line of the screen frame (decoration) */
+  --frame-b: #ff2e97;        /* the inner line (decoration) */
+  --dot: rgba(255, 255, 255, 0.06);   /* the pixel grid behind everything (decoration) */
+
+  --ok: #39ff14;
+  --warning: #ffe600;
+  --fault: #ff5c8a;
+  --op-accent: #ffe600;
+  --op-accent-strong: #5a1a8a;
+
+  /* code (CodeBlock): near-black indigo, a pink keyword */
+  --code-bg: #05051a; --code-plain: #e8e8ff; --code-kw: #ff5cad; --code-str: #7dff5c; --code-num: #ffe600;
+  --code-com: #8a8ad0; --code-doc: #a8a8e8; --code-dtag: #7dff5c; --code-ann: #ffb36b; --code-fn: #00f0ff;
+  --code-type: #c9a6ff; --code-prop: #ff9ad0; --code-tag: #ff8f6b; --code-attr: #ffe600; --code-flag: #00f0ff; --code-var: #ff9ad0; --code-err: #ff6b6b;
+}
+
+/* ── handheld: a four-shade green LCD. Dark text on the lightest shade; the code frame keeps colour so tokens stay apart ─ */
+:root[data-variant='handheld'] {
+  --bg: #9bbc0f;
+  --surface: #a9c61f;     /* a lighter lime than the sheet, so panels read as raised and text keeps its contrast */
+  --ink: #0f380f;
+  --ink-2: #16400f;
+  --ink-3: #1f4a14;
+  --hair: rgba(15, 56, 15, 0.25);
+  --hair-strong: rgba(15, 56, 15, 0.6);
+  --accent: #0f380f;
+  --accent-strong: #082008;
+  --shade: #306230;
+  --frame-a: #0f380f;
+  --frame-b: #306230;
+  --dot: rgba(15, 56, 15, 0.08);
+
+  --ok: #0b4a1a;
+  --warning: #4a3400;
+  --fault: #6b0f0f;
+  --op-accent: #9bbc0f;
+  --op-accent-strong: #0f380f;
+
+  --code-bg: #081c08; --code-plain: #cfe8a0; --code-kw: #f4e04d; --code-str: #8fe38f; --code-num: #ffb76b;
+  --code-com: #6f9f5a; --code-doc: #8fbf70; --code-dtag: #8fe38f; --code-ann: #ffb76b; --code-fn: #7fe0e8;
+  --code-type: #c9b2ff; --code-prop: #ffa3c8; --code-tag: #ff9a6b; --code-attr: #f4e04d; --code-flag: #7fe0e8; --code-var: #ffa3c8; --code-err: #ff8080;
+}
+
+/* ── flash: an inverted screen. Yellow with dark ink on the cabinet; a dark LCD on the handheld ───────────────────── */
+:root[data-tone='flash'] {
+  --bg: #ffe600;
+  --surface: #fff3a0;
+  --ink: #0b0b2a;
+  --ink-2: #2a2a55;
+  --ink-3: #4a4a7a;
+  --hair: rgba(11, 11, 42, 0.25);
+  --hair-strong: rgba(11, 11, 42, 0.6);
+  --accent: #b3005e;
+  --accent-strong: #8a0047;
+  --shade: #b3005e;
+  --frame-a: #0b0b2a;
+  --frame-b: #b3005e;
+  --dot: rgba(11, 11, 42, 0.07);
+
+  --ok: #042819;
+  --warning: #2e1f00;
+  --fault: #460f0c;
+}
+:root[data-variant='handheld'][data-tone='flash'] {
+  --bg: #0f380f;
+  --surface: #0a2c0a;
+  --ink: #9bbc0f;
+  --ink-2: #8bac0f;
+  --ink-3: #86a60f;
+  --hair: rgba(155, 188, 15, 0.28);
+  --hair-strong: rgba(155, 188, 15, 0.6);
+  --accent: #c4e03a;
+  --accent-strong: #e2f27a;
+  --shade: #306230;
+  --frame-a: #9bbc0f;
+  --frame-b: #306230;
+  --dot: rgba(155, 188, 15, 0.08);
+
+  --ok: #9bf0a0;
+  --warning: #f4e04d;
+  --fault: #ff9a8a;
+}
+
+/* ── the stage: a double pixel frame at the edge and a faint pixel grid ───────────────────────────────────────────── */
+.stage {
+  background-image: radial-gradient(circle at 2px 2px, var(--dot) 1.5px, transparent 0);
+  background-size: 8px 8px;
+  box-shadow: inset 0 0 0 8px var(--frame-a), inset 0 0 0 16px var(--bg), inset 0 0 0 20px var(--frame-b);
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* Press Start 2P is very wide (1em a letter): set statements at about half the size you would use in another theme */
+.t-statement { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0; line-height: 1.15; white-space: nowrap; text-shadow: 0.07em 0.07em 0 var(--shade); }
+.t-editorial { font-family: var(--font-sans); font-weight: 500; letter-spacing: 0; line-height: 1.2; }
+/* numerals use the narrower Pixelify Sans: three Press Start 2P digits are 3em wide and overflow a card sized for another theme */
+.t-numeral { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0; line-height: 1; text-shadow: 0.035em 0.035em 0 var(--shade); }
+.t-meta { font-family: var(--font-display); font-size: 20px; font-weight: 400; letter-spacing: 0.04em; line-height: 1.5; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-display); font-size: 22px; font-weight: 400; letter-spacing: 0.04em; line-height: 1.4; text-transform: uppercase; color: var(--accent); }
+/* a play triangle before the label */
+.t-eyebrow::before { content: ''; display: inline-block; margin-right: 18px; vertical-align: -1px; border-left: 15px solid currentColor; border-top: 10px solid transparent; border-bottom: 10px solid transparent; }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a panel is an RPG dialog box: a thick line, a hard shadow, the four corner pixels cut away */
+.panel {
+  clip-path: polygon(0 8px, 8px 8px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 8px), 0 calc(100% - 8px));
+  box-shadow: none;
+}
+.chip { font-family: var(--font-display); font-size: 18px; letter-spacing: 0; border-width: 3px; padding: 10px 14px; line-height: 1; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+/* a rule is a segmented bar, like a health bar */
+.rule { height: 12px; background: repeating-linear-gradient(90deg, var(--ink) 0 18px, transparent 18px 24px); }
+.rule.accent { background: repeating-linear-gradient(90deg, var(--accent) 0 18px, transparent 18px 24px); }
+
+/* emphasis: a score in the accent colour with a hard shadow */
+.mark { color: var(--accent); text-shadow: 3px 3px 0 var(--shade); }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); the thick line and the shadow go in box-shadow */
+.bd-code { box-shadow: 0 0 0 3px var(--frame), 11px 11px 0 3px var(--shade); }
