@@ -38,6 +38,18 @@
       [
         "sheet-accent",
         "sheet"
+      ],
+      [
+        "sheet-ok",
+        "sheet"
+      ],
+      [
+        "sheet-warning",
+        "sheet"
+      ],
+      [
+        "sheet-fault",
+        "sheet"
       ]
     ]
   }

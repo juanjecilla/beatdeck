@@ -21,11 +21,14 @@
 // (+ none), and requires 4.5:1 for:
 //   · ink, ink-2, ink-3, accent on bg, and on surface (`contrast.surface: false` opts out: a theme whose panels re-scope the tokens)
 //   · every --code-* on --code-bg
-//   · ok, warning, fault on bg and surface, in the default tone
+//   · ok, warning, fault on bg and surface, in every tone (a tone whose ground they do not read on restates them)
 //   · --op-accent on the operator UI (#161616), white on --op-accent-strong
 //   · `contrast.pairs` of theme.json: extra [foreground, background] token pairs (a token name or a #hex)
 // `contrast.decorative` lists tokens that are never text (they are reported, not failed).
-// Colours must be hex or rgb()/rgba() (or var(--other)): a token the checker cannot read is an error.
+// Colours must be hex or rgb()/rgba() (or var(--other), fallbacks included): a token the checker cannot read is an error.
+// A background with alpha is read as it sits on `bg`, which must be opaque.
+// Only top-level `:root` rules are read. `:root[data-x='y']` (quotes optional) is a condition; any other `:root` rule that sets
+// custom properties (`:root.dark`, `:root[data-x]`, one inside @media) cannot be placed, so it is an error, never ignored.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,19 +43,72 @@ const OP_GROUND = '#161616'; // the lightest ground of the operator UI (overview
 // ── css → token blocks ─────────────────────────────────────────────────────────────────────────────────────────────
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@import[^;]*;/g, '');
 
+/**
+ * Every style rule of a stylesheet, one entry per selector of a comma list: { selector, decls: { token: value }, atRules }.
+ * `atRules` are the at-rule preludes the rule sits inside (`@media …`). Rules of an at-rule itself (@font-face) are skipped.
+ */
+function styleRules(css) {
+  const out = [];
+  const open = []; // the blocks being read: { prelude, body }
+  let buf = '';
+  for (const ch of strip(css)) {
+    if (ch === '{') {
+      const cut = buf.lastIndexOf(';');
+      if (open.length && cut >= 0) open[open.length - 1].body += buf.slice(0, cut + 1);
+      open.push({ prelude: buf.slice(cut + 1).trim(), body: '' });
+      buf = '';
+    } else if (ch === '}') {
+      const block = open.pop();
+      if (block) block.body += buf;
+      buf = '';
+      if (!block || block.prelude.startsWith('@')) continue;
+      const decls = Object.fromEntries([...block.body.matchAll(/--([\w-]+)\s*:\s*([^;]+);?/g)].map((d) => [d[1], d[2].trim()]));
+      const atRules = open.map((b) => b.prelude).filter((p) => p.startsWith('@'));
+      for (const selector of block.prelude.split(',').map((x) => x.trim())) out.push({ selector, decls, atRules });
+    } else buf += ch;
+  }
+  return out;
+}
+
+const ROOT = /^:root(?![\w-])/;
+/**
+ * The attribute conditions of a `:root` selector: `:root[data-x='y']` → { 'data-x': 'y' } (quotes optional, several allowed).
+ * null when the selector starts with :root but is something the checker cannot evaluate (`:root.dark`, `:root[data-x]`,
+ * `:root[data-x~=y]`, `:root:not(…)`); undefined when it is not about :root at all.
+ */
+export function rootConds(selector) {
+  if (!ROOT.test(selector)) return undefined;
+  const rest = selector.slice(':root'.length);
+  const attr = /\[\s*([\w-]+)\s*=\s*(?:'([^']*)'|"([^"]*)"|([^\s\]'"=]+))\s*\]/y;
+  const conds = {};
+  while (attr.lastIndex < rest.length) {
+    const m = attr.exec(rest);
+    if (!m) return null;
+    conds[m[1]] = m[2] ?? m[3] ?? m[4];
+  }
+  return conds;
+}
+
 /** The plain `:root[...]` rules of a stylesheet: { conds: { 'data-x': 'y' }, decls: { token: value }, order }. */
 export function rootBlocks(css, fileOrder = 0) {
   const blocks = [];
   let n = 0;
-  for (const m of strip(css).matchAll(/([^{}@]+?)\s*{([^{}]*)}/g)) {
-    const decls = Object.fromEntries([...m[2].matchAll(/--([\w-]+)\s*:\s*([^;]+);?/g)].map((d) => [d[1], d[2].trim()]));
-    for (const sel of m[1].split(',').map((x) => x.trim())) {
-      if (!/^:root(\[[^\]]+\])*$/.test(sel)) continue;
-      const conds = Object.fromEntries([...sel.matchAll(/\[(data-[\w-]+)=['"]([^'"]+)['"]\]/g)].map((a) => [a[1], a[2]]));
-      blocks.push({ conds, decls, order: fileOrder * 1e6 + n++ });
-    }
+  for (const r of styleRules(css)) {
+    const conds = rootConds(r.selector);
+    if (!conds || r.atRules.length) continue; // not :root, a selector we cannot read (unsupportedRootRules), or inside an at-rule
+    blocks.push({ conds, decls: r.decls, order: fileOrder * 1e6 + n++ });
   }
   return blocks;
+}
+
+/**
+ * `:root` rules that set custom properties but that `rootBlocks` cannot place: reading them as "always" or "never" would make
+ * the contrast check say something untrue, so they are errors. Returns the selectors, with their at-rule when there is one.
+ */
+export function unsupportedRootRules(css) {
+  return styleRules(css)
+    .filter((r) => ROOT.test(r.selector) && Object.keys(r.decls).length && (rootConds(r.selector) === null || r.atRules.length))
+    .map((r) => (r.atRules.length ? `${r.atRules.join(' ')} { ${r.selector} }` : r.selector));
 }
 
 /** The tokens the browser would compute on <html> carrying `attrs`: specificity first, then source order. */
@@ -65,8 +121,13 @@ export function cascade(blocks, attrs) {
 }
 
 // ── colour maths ───────────────────────────────────────────────────────────────────────────────────────────────────
-const num = (s) => Number(s.trim().replace('%', ''));
-/** #rgb / #rrggbb / #rrggbbaa / rgb() / rgba() → { r, g, b, a }, or null. */
+/** One rgb() channel: a number, or a percentage of `scale` (255 for r g b, 1 for alpha), clamped like CSS does; NaN if it is neither. */
+const channel = (s, scale) => {
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)%?$/.test(s)) return NaN;
+  const v = s.endsWith('%') ? (parseFloat(s) / 100) * scale : parseFloat(s);
+  return Math.min(scale, Math.max(0, v));
+};
+/** #rgb / #rrggbb / #rrggbbaa / rgb() / rgba() (numbers or percentages, comma or space syntax) → { r, g, b, a }, or null. */
 export function parseColor(v) {
   v = v.trim();
   let m = v.match(/^#([0-9a-f]{3,8})$/i);
@@ -76,11 +137,13 @@ export function parseColor(v) {
     if (h.length !== 6 && h.length !== 8) return null;
     return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1 };
   }
-  m = v.match(/^rgba?\(([^)]+)\)$/i);
+  m = v.match(/^rgba?\(([^()]+)\)$/i);
   if (m) {
-    const [r, g, b, a = 1] = m[1].split(/[,\s/]+/).filter(Boolean).map(num);
-    if ([r, g, b, a].some(Number.isNaN)) return null;
-    return { r, g, b, a };
+    const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+    if (parts.length !== 3 && parts.length !== 4) return null;
+    const [r, g, b] = parts.slice(0, 3).map((p) => channel(p, 255));
+    const a = parts.length === 4 ? channel(parts[3], 1) : 1;
+    return [r, g, b, a].every(Number.isFinite) ? { r, g, b, a } : null;
   }
   return null;
 }
@@ -89,25 +152,52 @@ const lum = ({ r, g, b }) => [r, g, b].map((c) => { c /= 255; return c <= 0.0392
 /** WCAG contrast ratio of two opaque colours. */
 export function ratio(a, b) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); }
 
-/** Resolves var(--x) / var(--x, fallback) inside a value against the computed tokens. */
-function resolveVars(value, tokens, depth = 0) {
+/**
+ * Resolves var(--x) / var(--x, fallback) inside a value against the computed tokens. The fallback may hold parentheses
+ * (`var(--ink, rgb(0, 0, 0))`), so the closing one is found by counting. A var() it cannot resolve is left as it is.
+ */
+export function resolveVars(value, tokens, depth = 0) {
   if (depth > 8) return value;
-  return value.replace(/var\(\s*--([\w-]+)\s*(?:,\s*([^)]*))?\)/g, (_, name, fb) => {
-    const v = tokens[name] ?? fb;
-    return v === undefined ? 'var(--' + name + ')' : resolveVars(v, tokens, depth + 1);
-  });
+  let out = '';
+  let i = 0;
+  for (;;) {
+    const at = value.indexOf('var(', i);
+    if (at < 0) return out + value.slice(i);
+    out += value.slice(i, at);
+    let level = 1;
+    let end = at + 4;
+    while (end < value.length && level > 0) { const c = value[end++]; if (c === '(') level++; else if (c === ')') level--; }
+    if (level > 0) return out + value.slice(at); // unbalanced: not a colour, reported by the caller
+    const inner = value.slice(at + 4, end - 1);
+    let comma = -1;
+    for (let k = 0, d = 0; k < inner.length && comma < 0; k++) { if (inner[k] === '(') d++; else if (inner[k] === ')') d--; else if (inner[k] === ',' && d === 0) comma = k; }
+    const name = (comma < 0 ? inner : inner.slice(0, comma)).trim().match(/^--([\w-]+)$/)?.[1];
+    const fallback = comma < 0 ? undefined : inner.slice(comma + 1).trim();
+    const found = name === undefined ? undefined : tokens[name];
+    const use = found ?? fallback;
+    out += use === undefined ? value.slice(at, end) : resolveVars(use, tokens, depth + 1);
+    i = end;
+  }
 }
 
 // ── the audit ──────────────────────────────────────────────────────────────────────────────────────────────────────
+/** A variant entry as defineDeck takes it, with at least one value. A malformed one is contractLint's error, never an exception here. */
+const isVariant = (v) => !!v && typeof v === 'object' && typeof v.attr === 'string' && Array.isArray(v.values) && v.values.length > 0 && v.values.every((x) => typeof x === 'string');
+const isPair = (p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'string');
+
 /**
  * Contrast of one theme. `blocks` = rootBlocks of neutral, kit and the theme, in cascade order. `manifest` = theme.json
  * (or { variants: … } for a bare CSS file). Returns { checked, failures, notes, looks }.
+ * A background with alpha is read as it sits on the theme's `bg` (the operator ground for --op-accent-strong); `bg` itself
+ * must be opaque, since nothing is known to be behind it.
  */
 export function contrastAudit(blocks, manifest) {
-  const variants = Object.values(manifest.variants ?? {});
+  const variants = Object.values(manifest.variants ?? {}).filter(isVariant);
   const tones = [null, ...new Set(blocks.map((b) => b.conds['data-tone']).filter(Boolean))];
   const looks = variants.reduce((acc, v) => acc.flatMap((c) => v.values.map((val) => ({ ...c, [v.attr]: val }))), [{}]);
-  const decorative = new Set(manifest.contrast?.decorative ?? []);
+  const decorative = new Set(Array.isArray(manifest.contrast?.decorative) ? manifest.contrast.decorative : []);
+  const extra = Array.isArray(manifest.contrast?.pairs) ? manifest.contrast.pairs.filter(isPair) : [];
+  const opGround = parseColor(OP_GROUND);
   const failures = [];
   const notes = [];
   let checked = 0;
@@ -122,50 +212,76 @@ export function contrastAudit(blocks, manifest) {
       const c = raw === undefined ? null : parseColor(raw);
       return { raw, c };
     };
-    const pair = (fg, bgk, min = MIN_RATIO) => {
+    const ground = color('bg');
+    if (!ground.c || ground.c.a < 1) { failures.push(`${where}: bg must be an opaque hex or rgb() colour, got "${ground.raw ?? 'undefined'}"`); continue; }
+    const pair = (fg, bgk, under = ground.c) => {
       if (decorative.has(fg)) { notes.push(`${fg} is decorative (not checked)`); return; }
       const f = color(fg), b = color(bgk);
       if (!f.c || !b.c) { failures.push(`${where}: cannot read ${!f.c ? fg : bgk} = "${(!f.c ? f.raw : b.raw) ?? 'undefined'}" (use hex or rgb()/rgba())`); return; }
       checked++;
-      const r = ratio(over(f.c, b.c), b.c);
-      if (r < min) failures.push(`${where}: ${fg} on ${bgk}  ${r.toFixed(2)}  (${f.raw} on ${b.raw})`);
+      const back = b.c.a < 1 ? over(b.c, under) : b.c;
+      const r = ratio(over(f.c, back), back);
+      if (!(r >= MIN_RATIO)) failures.push(`${where}: ${fg} on ${bgk}  ${Number.isFinite(r) ? r.toFixed(2) : 'NaN'}  (${f.raw} on ${b.raw})`);
     };
+    const onSurface = manifest.contrast?.surface !== false;
     const inks = ['ink', 'ink-2', 'ink-3', 'accent'];
     for (const fg of inks) pair(fg, 'bg');
-    if (manifest.contrast?.surface !== false) for (const fg of inks) pair(fg, 'surface');
+    if (onSurface) for (const fg of inks) pair(fg, 'surface');
     for (const k of CODE_TOKENS.filter((x) => x !== 'code-bg')) pair(k, 'code-bg');
-    if (!tone) for (const fg of ['ok', 'warning', 'fault']) { pair(fg, 'bg'); if (manifest.contrast?.surface !== false) pair(fg, 'surface'); }
+    // status colours are text on whatever ground the scene has: every tone either keeps ones that read there or restates them
+    for (const fg of ['ok', 'warning', 'fault']) { pair(fg, 'bg'); if (onSurface) pair(fg, 'surface'); }
     pair('op-accent', OP_GROUND);
-    pair('#ffffff', 'op-accent-strong');
-    for (const [fg, bgk] of manifest.contrast?.pairs ?? []) pair(fg, bgk);
+    pair('#ffffff', 'op-accent-strong', opGround);
+    for (const [fg, bgk] of extra) pair(fg, bgk);
   }
   return { checked, failures: [...new Set(failures)], notes: [...new Set(notes)], looks: looks.length, tones: tones.length };
 }
 
 // ── the contract ───────────────────────────────────────────────────────────────────────────────────────────────────
-/** Static rules for themes/<name>/. Returns { errors, warnings }. */
+/**
+ * Static rules for themes/<name>/. Returns { errors, warnings, auditable }: `auditable` is false when theme.json is too
+ * malformed (not an object, a variant without values, a bad `contrast`) for the contrast audit to say anything true.
+ */
 export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDeps, previews }) {
   const errors = [];
   const warnings = [];
   const need = (cond, msg) => { if (!cond) errors.push(msg); };
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) return { errors: ['theme.json must be a JSON object'], warnings, auditable: false };
+  const variantsOk = !!manifest.variants && typeof manifest.variants === 'object' && !Array.isArray(manifest.variants);
+  let auditable = variantsOk;
   need(manifest.name === name, `theme.json: "name" must be "${name}" (the folder), got "${manifest.name}"`);
   for (const k of ['title', 'summary']) need(typeof manifest[k] === 'string' && manifest[k].trim(), `theme.json: "${k}" is required (a string)`);
   need(Array.isArray(manifest.packages), 'theme.json: "packages" must be a list of npm font packages (can be empty)');
   need(Array.isArray(manifest.fonts) && manifest.fonts.length > 0 && manifest.fonts.every((f) => typeof f === 'string'), 'theme.json: "fonts" must be a non-empty list of document.fonts.load specs');
-  need(manifest.variants && typeof manifest.variants === 'object' && !Array.isArray(manifest.variants), 'theme.json: "variants" must be an object (can be empty)');
+  need(variantsOk, 'theme.json: "variants" must be an object (can be empty)');
   need(ROOMS.includes(manifest.room), `theme.json: "room" must be one of ${ROOMS.join(', ')}`);
-  for (const [vn, v] of Object.entries(manifest.variants ?? {})) {
-    need(v && typeof v.attr === 'string' && Array.isArray(v.values) && v.values.length >= 2 && v.values.includes(v.default), `theme.json: variant "${vn}" needs attr, values (≥ 2) and a default that is one of them`);
-    if (v?.attr && v.attr !== 'data-variant') warnings.push(`variant "${vn}" uses ${v.attr}: the collection's convention is data-variant`);
+  for (const [vn, v] of Object.entries(variantsOk ? manifest.variants : {})) {
+    const sound = isVariant(v) && v.values.length >= 2 && v.values.includes(v.default);
+    need(sound, `theme.json: variant "${vn}" needs attr, values (≥ 2) and a default that is one of them`);
+    if (!isVariant(v)) auditable = false;
+    else if (v.attr !== 'data-variant') warnings.push(`variant "${vn}" uses ${v.attr}: the collection's convention is data-variant`);
   }
-  if (manifest.darkVariant) need(Object.values(manifest.variants ?? {}).some((v) => v.values.includes(manifest.darkVariant)), `theme.json: darkVariant "${manifest.darkVariant}" is not a value of any variant`);
+  if (manifest.darkVariant) need(Object.values(variantsOk ? manifest.variants : {}).some((v) => isVariant(v) && v.values.includes(manifest.darkVariant)), `theme.json: darkVariant "${manifest.darkVariant}" is not a value of any variant`);
+  if (manifest.contrast !== undefined) {
+    const c = manifest.contrast;
+    const object = !!c && typeof c === 'object' && !Array.isArray(c);
+    const pairsOk = object && (c.pairs === undefined || (Array.isArray(c.pairs) && c.pairs.every(isPair)));
+    const decorativeOk = object && (c.decorative === undefined || (Array.isArray(c.decorative) && c.decorative.every((x) => typeof x === 'string')));
+    need(object, 'theme.json: "contrast" must be an object');
+    if (object) {
+      need(pairsOk, 'theme.json: contrast.pairs must be a list of [foreground, background], each a token name or a #hex colour');
+      need(decorativeOk, 'theme.json: contrast.decorative must be a list of token names');
+    }
+    if (!pairsOk || !decorativeOk) auditable = false;
+  }
 
+  for (const sel of unsupportedRootRules(css)) errors.push(`${name}.css: \`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] at the top level`);
   const blocks = rootBlocks(css);
   const base = new Set(blocks.filter((b) => !Object.keys(b.conds).length).flatMap((b) => Object.keys(b.decls)));
   for (const k of [...BASE_TOKENS, ...CODE_TOKENS]) need(base.has(k), `${name}.css: --${k} is not declared in a plain :root rule (a theme sets every base and code token itself)`);
   for (const r of ROLES) need(new RegExp(`\\.${r}\\b`).test(strip(css)), `${name}.css: the type role .${r} is not defined`);
 
-  for (const v of Object.values(manifest.variants ?? {})) for (const val of v.values) {
+  for (const v of Object.values(variantsOk ? manifest.variants : {}).filter(isVariant)) for (const val of v.values) {
     if (val === v.default) continue;
     need(blocks.some((b) => b.conds[v.attr] === val), `${name}.css: no :root[${v.attr}='${val}'] rule: the variant "${val}" changes nothing`);
   }
@@ -176,14 +292,19 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
   need(/export\s+const\s+fonts\b/.test(indexTs) && /export\s+const\s+variants\b/.test(indexTs), 'index.ts: must export `fonts` and `variants`');
 
   need(readme != null, 'README.md is missing');
-  if (readme && /https?:\/\//.test(readme)) need(/checked\s+20\d\d-\d\d-\d\d/.test(readme), 'README.md has links but no "checked YYYY-MM-DD"');
-  if (repoDeps) for (const p of manifest.packages ?? []) need(p in repoDeps, `package.json: "${p}" (a font of this theme) is not a dependency`);
+  if (readme && /https?:\/\//.test(readme)) need(/checked\s+20\d\d-\d\d-\d\d/i.test(readme), 'README.md has links but no "checked YYYY-MM-DD"');
+  if (repoDeps) for (const p of Array.isArray(manifest.packages) ? manifest.packages : []) need(p in repoDeps, `package.json: "${p}" (a font of this theme) is not a dependency`);
   if (previews === false) warnings.push('no preview in docs/media/themes/ (npm run gallery -- ' + name + ' makes it)');
-  return { errors, warnings };
+  return { errors, warnings, auditable };
 }
 
 // ── cli ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 function checkTheme(name, themesDir, repo) {
+  try { return checkThemeFiles(name, themesDir, repo); }
+  catch (e) { return { name, errors: [`internal error while checking: ${e.message} (${(e.stack ?? '').split('\n')[1]?.trim() ?? 'no stack'})`], warnings: [], notes: [], checked: 0, looks: 0, tones: 0 }; } // one broken theme never hides the others
+}
+
+function checkThemeFiles(name, themesDir, repo) {
   const dir = join(themesDir, name);
   const read = (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : null);
   const out = { name, errors: [], warnings: [], notes: [], checked: 0, looks: 0, tones: 0 };
@@ -198,6 +319,7 @@ function checkTheme(name, themesDir, repo) {
   const lint = contractLint({ dir, name, manifest, css, indexTs: read('index.ts') ?? '', readme: read('README.md'), repoDeps: deps, previews });
   out.errors.push(...lint.errors);
   out.warnings.push(...lint.warnings);
+  if (!lint.auditable) { out.warnings.push('contrast not checked: fix the theme.json errors above first'); return out; }
   const blocks = [
     ...rootBlocks(readFileSync(join(themesDir, 'neutral.css'), 'utf8'), 0),
     ...(existsSync(join(themesDir, 'kit/kit.css')) ? rootBlocks(readFileSync(join(themesDir, 'kit/kit.css'), 'utf8'), 1) : []),
@@ -220,7 +342,8 @@ function checkCssFile(file, themesDir) {
     ...rootBlocks(css, 2),
   ];
   const a = contrastAudit(blocks, { variants });
-  return { name: basename(file), errors: a.failures.map((f) => `contrast ${f}`), warnings: [], notes: a.notes, checked: a.checked, looks: a.looks, tones: a.tones };
+  const unplaced = unsupportedRootRules(css).map((sel) => `\`${sel}\` sets tokens the checker cannot place: use :root or :root[data-attr='value'] at the top level`);
+  return { name: basename(file), errors: [...unplaced, ...a.failures.map((f) => `contrast ${f}`)], warnings: [], notes: a.notes, checked: a.checked, looks: a.looks, tones: a.tones };
 }
 
 function main(argv) {

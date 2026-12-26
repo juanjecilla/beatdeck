@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, parseColor, ratio, rootBlocks } from '../../scripts/theme-check.mjs';
+import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, parseColor, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules } from '../../scripts/theme-check.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
 const ABS = (hex) => parseColor(hex);
@@ -25,6 +25,27 @@ test('parseColor: hex (3/6/8), rgb(), rgba(); anything else is null', () => {
   assert.equal(parseColor('papayawhip'), null);
 });
 
+test('parseColor: percentages, the space syntax with alpha, clamping; anything malformed is null', () => {
+  const half = parseColor('rgb(50%, 50%, 50%)');
+  assert.deepEqual([half.r, half.g, half.b, half.a], [127.5, 127.5, 127.5, 1]); // a percentage is of 255, not a count
+  assert.deepEqual(parseColor('rgb(100% 0% 0% / 50%)'), { r: 255, g: 0, b: 0, a: 0.5 });
+  assert.deepEqual(parseColor('rgb(0 0 0 / 0.25)'), { r: 0, g: 0, b: 0, a: 0.25 });
+  assert.deepEqual(parseColor('rgb(300, -4, 0)'), { r: 255, g: 0, b: 0, a: 1 }); // clamped, like CSS
+  // a missing channel used to stay `undefined`, which is not NaN: the ratio became NaN and `NaN < 4.5` is false, so it passed
+  for (const bad of ['rgb(0)', 'rgb(1, 2)', 'rgb(1, 2, 3, 4, 5)', 'rgb()', 'rgb(a, b, c)', 'rgb(1, 2, 3', 'rgb(none 0 0)', 'rgb(1e, 2, 3)']) assert.equal(parseColor(bad), null, bad);
+});
+
+test('resolveVars: a fallback may hold parentheses and other var()s; what it cannot resolve stays as it is', () => {
+  const t = { ink: '#111111', soft: 'var(--ink)', cyc: 'var(--cyc)' };
+  assert.equal(resolveVars('var(--missing, rgb(0, 0, 0))', t), 'rgb(0, 0, 0)');
+  assert.equal(resolveVars('var(--ink, rgb(0, 0, 0))', t), '#111111'); // the first ")" used to end the match and leave one behind
+  assert.equal(resolveVars('var(--a, var(--b, #fff))', t), '#fff');
+  assert.equal(resolveVars('var(--soft)', t), '#111111');
+  assert.equal(resolveVars('var(--nope)', t), 'var(--nope)');
+  assert.equal(resolveVars('var(--cyc)', t), 'var(--cyc)');
+  assert.equal(resolveVars('var(--ink', t), 'var(--ink');
+});
+
 test('rootBlocks reads only :root rules (with their attribute conditions), not comments or other selectors', () => {
   const css = `/* :root { --x: red } */ :root { --a: #111; } .t-meta { --b: #222; }
     :root[data-variant='night'] { --a: #eee; } :root[data-variant='night'][data-tone='sun'], :root[data-tone='sun'] { --c: #333 }`;
@@ -34,6 +55,28 @@ test('rootBlocks reads only :root rules (with their attribute conditions), not c
   assert.deepEqual(b[1].conds, { 'data-variant': 'night' });
   assert.deepEqual(b[2].conds, { 'data-variant': 'night', 'data-tone': 'sun' });
   assert.deepEqual(b[3].conds, { 'data-tone': 'sun' });
+});
+
+test('rootBlocks: an attribute value may be unquoted, single- or double-quoted', () => {
+  const b = rootBlocks(`:root[data-tone=night] { --a: 1 } :root[data-tone="sun"] { --a: 2 } :root[ data-variant = 'night' ][data-tone=sun] { --a: 3 }`);
+  assert.deepEqual(b.map((x) => x.conds), [{ 'data-tone': 'night' }, { 'data-tone': 'sun' }, { 'data-variant': 'night', 'data-tone': 'sun' }]);
+});
+
+test('an unquoted tone selector applies to its tone only, never to every look', () => {
+  // it used to parse as a plain :root rule, so the black ground reached the default tone too
+  const a = contrastAudit(rootBlocks(css(tokens()) + ':root[data-tone=night] { --bg: #000000; }'), { variants: {} });
+  assert.ok(a.failures.length > 0);
+  assert.ok(a.failures.every((f) => f.startsWith('night: ')), a.failures.join('\n'));
+});
+
+test('rootConds / unsupportedRootRules: a :root rule the checker cannot place is reported, not read as "always"', () => {
+  assert.equal(rootConds('.t-meta'), undefined);
+  assert.deepEqual(rootConds(':root'), {});
+  for (const odd of [':root[data-tone]', ':root[data-tone~=sun]', ":root[data-tone='sun' i]", ':root.dark', ':root:not([data-y])']) assert.equal(rootConds(odd), null, odd);
+  const sheet = `:root { --a: #fff } :root[data-x] { --a: #000 } :root.dark, :root:not([data-y]) { --b: #111 } :root.plain { color: red }
+    @media (prefers-color-scheme: dark) { :root { --a: #222 } } @font-face { font-family: X; src: url(x.woff2) }`;
+  assert.deepEqual(unsupportedRootRules(sheet), [':root[data-x]', ':root.dark', ':root:not([data-y])', '@media (prefers-color-scheme: dark) { :root }']);
+  assert.equal(rootBlocks(sheet).length, 1); // only the plain :root
 });
 
 test('cascade: more conditions win over source order, then later wins', () => {
@@ -108,6 +151,47 @@ const good = () => {
 };
 const lint = (over = {}) => contractLint({ dir: 'x', ...good(), ...over });
 
+test('contrastAudit: a colour with missing channels is an error, never a NaN that passes', () => {
+  const a = contrastAudit(rootBlocks(css(tokens({ ink: 'rgb(0)' }))), { variants: {} });
+  assert.ok(a.failures.some((f) => /cannot read ink/.test(f)));
+  assert.ok(!a.failures.some((f) => /NaN/.test(f)));
+});
+
+test('contrastAudit reads percentage channels and var() fallbacks the way CSS does', () => {
+  const white = contrastAudit(rootBlocks(css(tokens({ ink: 'rgb(100%, 100%, 100%)' }))), { variants: {} });
+  assert.ok(white.failures.some((f) => /ink on bg {2}1\.00/.test(f)), 'white on white is 1.00:1 (a percentage used to count as 100 of 255)');
+  const fb = contrastAudit(rootBlocks(css(tokens({ ink: 'var(--ink-2, rgb(0, 0, 0))' }))), { variants: {} });
+  assert.deepEqual(fb.failures, []);
+});
+
+test('contrastAudit reads a translucent background as it sits on bg; bg itself must be opaque', () => {
+  const white = Object.fromEntries(CODE_TOKENS.filter((c) => c !== 'code-bg').map((c) => [c, '#ffffff']));
+  const dark = tokens({ bg: '#000000', surface: '#111111', ink: '#ffffff', 'ink-2': '#eeeeee', 'ink-3': '#dddddd', accent: '#ffffff', ok: '#66ff99', warning: '#ffdd66', fault: '#ff9999', ...white, 'code-bg': '#ffffff00' });
+  assert.deepEqual(contrastAudit(rootBlocks(css(dark)), { variants: {} }).failures, []); // clear white on black is black: white code reads
+  const half = contrastAudit(rootBlocks(css({ ...dark, 'code-bg': '#ffffff80' })), { variants: {} }); // half white on black is grey: it does not
+  assert.ok(half.failures.some((f) => f.startsWith('default: code-plain on code-bg')));
+  const bad = contrastAudit(rootBlocks(css({ ...dark, bg: 'rgba(0, 0, 0, 0.5)' })), { variants: {} });
+  assert.ok(bad.failures.some((f) => /bg must be an opaque/.test(f)));
+});
+
+test('contrastAudit checks ok/warning/fault in every tone, not only the default one', () => {
+  const violet = ":root[data-tone='violet'] { --bg: #5b2bd1; --surface: #3a1a8a; --ink: #ffffff; --ink-2: #ffffff; --ink-3: #ffffff; --accent: #ffd23f; ";
+  const a = contrastAudit(rootBlocks(css(tokens()) + violet + '}'), { variants: {} });
+  assert.ok(a.failures.some((f) => f.startsWith('violet: warning on bg')), a.failures.join('\n')); // dark amber on violet
+  const fixed = contrastAudit(rootBlocks(css(tokens()) + violet + '--ok: #7af5c0; --warning: #ffd070; --fault: #ffc9c4; }'), { variants: {} });
+  assert.deepEqual(fixed.failures, []);
+});
+
+test('a variant without values neither crashes the audit nor stops the contract check', () => {
+  const bad = { look: { attr: 'data-variant' } };
+  assert.doesNotThrow(() => contrastAudit(rootBlocks(css(tokens())), { variants: bad }));
+  const l = lint({ manifest: { ...good().manifest, variants: bad, darkVariant: 'night' } });
+  assert.equal(l.auditable, false);
+  assert.ok(l.errors.some((m) => m.includes('variant "look"')));
+  assert.equal(lint().auditable, true);
+});
+
+
 test('contractLint: a complete theme has no errors', () => assert.deepEqual(lint().errors, []));
 test('contractLint: base and code tokens are all required, in a plain :root', () => {
   assert.equal([...BASE_TOKENS, ...CODE_TOKENS].length, 14 + 17);
@@ -141,6 +225,24 @@ test('contractLint: README with links needs a check date; font packages must be 
   assert.ok(lint({ manifest: { ...good().manifest, packages: ['@fontsource/nope'] }, repoDeps: { inter: '1' } }).errors.some((m) => m.includes('@fontsource/nope')));
 });
 
+test('contractLint: a :root rule it cannot place is an error', () => {
+  const e = lint({ css: good().css + ' :root[data-tone] { --accent: #000000 }' }).errors;
+  assert.ok(e.some((m) => m.includes(':root[data-tone]') && m.includes('cannot place')));
+});
+test('contractLint: a theme.json that is not an object, or has a bad contrast block, is an error, not an exception', () => {
+  for (const m of [null, [], 'x', 3]) assert.deepEqual(lint({ manifest: m }).errors, ['theme.json must be a JSON object']);
+  const g = good().manifest;
+  const pairs = lint({ manifest: { ...g, contrast: { pairs: ['ink'] } } });
+  assert.ok(pairs.errors.some((e) => e.includes('contrast.pairs')));
+  assert.equal(pairs.auditable, false);
+  assert.ok(lint({ manifest: { ...g, contrast: 'x' } }).errors.some((e) => e.includes('"contrast" must be an object')));
+  assert.ok(lint({ manifest: { ...g, contrast: { decorative: 'accent' } } }).errors.some((e) => e.includes('contrast.decorative')));
+  assert.ok(lint({ manifest: { ...g, packages: 'inter' }, repoDeps: {} }).errors.some((e) => e.includes('"packages"')));
+});
+test('contractLint: "Checked 2026-12-26" counts as a check date', () => {
+  assert.deepEqual(lint({ readme: '# demo\nChecked 2026-12-26. https://example.org' }).errors, []);
+});
+
 // ── cli ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test('cli: checks a theme folder, prints ✓/✕ and exits 0/1; --json is parseable', () => {
   const dir = mkdtempSync(join(tmpdir(), 'bd-themecheck-'));
@@ -168,5 +270,31 @@ test('cli: checks a theme folder, prints ✓/✕ and exits 0/1; --json is parsea
     assert.equal(j[0].name, 'demo');
     assert.ok(j[0].errors.length > 0);
     assert.equal(run('nope').status, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('cli: `all --json` still reports every theme when one theme.json is malformed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bd-themecheck-'));
+  try {
+    mkdirSync(join(dir, 'themes/kit'), { recursive: true });
+    cpSync(join(repo, 'themes/neutral.css'), join(dir, 'themes/neutral.css'));
+    cpSync(join(repo, 'themes/kit/kit.css'), join(dir, 'themes/kit/kit.css'));
+    const g = good();
+    for (const [name, manifest] of [['demo', g.manifest], ['broken', { ...g.manifest, name: 'broken', variants: { look: { attr: 'data-variant' } }, contrast: 'x' }]]) {
+      mkdirSync(join(dir, 'themes', name));
+      const write = (f, c) => writeFileSync(join(dir, 'themes', name, f), c);
+      write('theme.json', JSON.stringify(manifest));
+      write(`${name}.css`, g.css);
+      write('index.ts', g.indexTs.replace('./demo.css', `./${name}.css`));
+      write('README.md', g.readme);
+    }
+    const r = spawnSync(process.execPath, [join(repo, 'scripts/theme-check.mjs'), 'all', '--json', '--themes-dir', join(dir, 'themes')], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    const j = JSON.parse(r.stdout);
+    assert.deepEqual(j.map((x) => x.name).sort(), ['broken', 'demo']);
+    assert.deepEqual(j.find((x) => x.name === 'demo').errors, []);
+    const broken = j.find((x) => x.name === 'broken');
+    assert.ok(broken.errors.some((e) => e.includes('variant "look"')));
+    assert.ok(broken.warnings.some((w) => w.includes('contrast not checked')));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

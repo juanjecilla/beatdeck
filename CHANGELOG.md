@@ -10,11 +10,15 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
 - **Theme kit** (`themes/kit/`), shared by every theme: the furniture classes `.panel .chip .rule .mark`, a code frame that
   re-scopes the tokens so `CodeBlock` reads on a light or a dark theme, and the accessibility parts `VariantToggle` (key T,
   remembered per browser), `ToneTheme`, `StagePicture`, `LiveRegion` and `SrNav` (Space on a focused Previous/Next now presses
-  that button instead of advancing the stage).
+  that button instead of advancing the stage; test: `tests/browser/sr-nav.test.mjs`).
 - **`npm run theme:check -- <name|all>`** (`scripts/theme-check.mjs`, replaced by `npm run upgrade`): lints a theme's contract
   (every base and `--code-*` token, the five type roles, the variants it declares, `index.ts`, README) and checks WCAG AA contrast
-  (4.5:1) of every text token for every variant × tone, `CodeBlock` colours on `--code-bg` and the operator-UI accent. Tests:
-  `tests/unit/theme-check.test.mjs`.
+  (4.5:1) of every text token (ink, accent, and the status colours ok/warning/fault) for every variant × tone, `CodeBlock`
+  colours on `--code-bg` and the operator-UI accent. It reads hex and `rgb()` colours (numbers or percentages), `var()` fallbacks
+  and `:root[data-x=y]` conditions, and reports what it cannot place (`:root.dark`, a `:root` rule inside `@media`, a colour with
+  missing channels) instead of guessing. A background with alpha is read as it sits on `bg`. Tests:
+  `tests/unit/theme-check.test.mjs`. From 0.9.x run `npm run upgrade` twice to get the script: the first run still executes the
+  old `upgrade.mjs`, which does not know `scripts/theme-check.mjs`; the second copies it.
 - Vocabulary: **Theme** (art direction), **Variant** (a look switched live inside a theme: day/night) and **Tone** (the ground
   colour of one scene). The poster's old "edition" (`data-theme='dark'`, key `beatdeck-edition`) is now `data-variant='night'`
   and `beatdeck:data-variant`.
