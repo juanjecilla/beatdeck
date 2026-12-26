@@ -30,6 +30,7 @@ npm run init -- --title "My talk" --author "Your Name" --lang en --theme swiss
 | ![arcade](../docs/media/themes/arcade-thumb.png) | [**arcade**](arcade/) | An arcade screen: neon on indigo, a double pixel frame, Press Start 2P capitals, RPG dialog panels, a segmented-bar rule; or a four-shade green handheld LCD. Best for games, retro and community talks. | cabinet · handheld | both | Press Start 2P, Pixelify Sans |
 | ![dossier](../docs/media/themes/dossier-thumb.png) | [**dossier**](dossier/) | A typed case file: cream paper with punched holes, typewriter type, boxed forms, typed-dot rules, a red rubber stamp. Best for post-mortems, investigations and history. | paper · night | both | Courier Prime, Special Elite |
 | ![synthwave](../docs/media/themes/synthwave-thumb.png) | [**synthwave**](synthwave/) | A retro-futurist night drive: a violet sky glowing to the horizon, a neon grid floor in perspective, Orbitron capitals with a pink glow; a pastel day twin. Best for music, creative-coding and event-keynote talks. | night · day | both | Orbitron, Exo 2 |
+| ![tonal](../docs/media/themes/tonal-thumb.png) | [**tonal**](tonal/) | Soft tonal surfaces and big rounded containers: no outlines, depth by tone, one teal seed, Roboto Flex; a dark slate twin. Best for product, app, design-system and tooling talks. | day · night | both | Roboto Flex |
 
 **Room** is what the theme was checked for: `bright` (a lit room, a projector), `dark` (a dark room, a stream) or `both` (a variant for each, key **T**).
 

@@ -1,0 +1,133 @@
+/*
+ * beatdeck · Tonal theme.
+ *
+ * Soft tonal surfaces and big rounded containers, in the spirit of Material Design 3 (a reference for the idea only: no
+ * logo, no icon set, its own palette). Depth comes from tone, not from outlines or shadows: a panel is a slightly deeper
+ * tint of the ground, a chip is a pill, the rule is a rounded bar, emphasis is a tonal highlight. One teal seed.
+ * Variants: day (a pale teal-white) and night (a dark slate). Tones: container (a mint ground, dark ink) and inverse
+ * (a dark slate ground, light ink), the two "flip" grounds of the style.
+ *
+ * Fonts: Roboto Flex (SIL OFL), JetBrains Mono (already in beatdeck). npm: @fontsource-variable/roboto-flex.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- tonal` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource-variable/roboto-flex';
+
+:root {
+  --font-sans: 'Roboto Flex Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): large radii, no outline on a panel (the chip draws its own, below) */
+  --radius: 28px;
+  --radius-pill: 999px;
+  --border: 0px;
+  --rule-weight: 10px;
+  --frame: transparent;
+  --shadow: none;
+
+  --bg: #f4faf7;
+  --surface: #e1eee9;
+  --ink: #161d1b;
+  --ink-2: #3a4642;
+  --ink-3: #4d5a55;
+  --hair: rgba(22, 29, 27, 0.12);
+  --hair-strong: rgba(22, 29, 27, 0.4);
+  --accent: #00655a;
+  --accent-strong: #004d44;
+  --sel: #c5e8df;        /* the tonal highlight: .mark, .chip.on */
+  --sel-ink: #05201b;
+  --blob: rgba(160, 224, 207, 0.55);   /* a soft circle in the bottom-right corner (decoration) */
+
+  --ok: #17692b;
+  --warning: #765600;
+  --fault: #b3201a;
+  --op-accent: #7fd8c8;
+  --op-accent-strong: #00655a;
+
+  /* code (CodeBlock): a deep teal-slate frame, lavender keywords */
+  --code-bg: #10201c; --code-plain: #dbe7e3; --code-kw: #c9bcff; --code-str: #8fe0b8; --code-num: #ffcf86;
+  --code-com: #8aa59c; --code-doc: #a6bfb7; --code-dtag: #8fe0d0; --code-ann: #ffcf86; --code-fn: #8ccbff;
+  --code-type: #e3bbff; --code-prop: #ffb7ca; --code-tag: #ff9f8c; --code-attr: #ffdb8c; --code-flag: #8ccbff; --code-var: #ffb7ca; --code-err: #ff9d9d;
+}
+
+/* ── night: a dark slate; the same teal, one step lighter ─────────────────────────────────────────────────────────── */
+:root[data-variant='night'] {
+  --bg: #0d1412;
+  --surface: #1a2522;
+  --ink: #dde6e2;
+  --ink-2: #bdcac5;
+  --ink-3: #9eada7;
+  --hair: rgba(221, 230, 226, 0.14);
+  --hair-strong: rgba(221, 230, 226, 0.42);
+  --accent: #7fd8c8;
+  --accent-strong: #a6ecdf;
+  --sel: #2b4a43;
+  --sel-ink: #d3f3eb;
+  --blob: rgba(127, 216, 200, 0.1);
+  --code-bg: #183029;    /* a step above the ground, so the frame stays visible */
+
+  --ok: #6edc90;
+  --warning: #f0c35a;
+  --fault: #ffb4ab;
+}
+
+/* ── container: a mint ground with dark ink (the primary container, filled) ───────────────────────────────────────── */
+:root[data-tone='container'] {
+  --bg: #b7e6db;
+  --surface: #d5f1e9;
+  --ink: #03201b;
+  --ink-2: #0a2f28;
+  --ink-3: #12413a;
+  --hair: rgba(3, 32, 27, 0.22);
+  --hair-strong: rgba(3, 32, 27, 0.5);
+  --accent: #00423a;
+  --accent-strong: #00423a;
+  --sel: #03201b;
+  --sel-ink: #b7e6db;
+  --blob: transparent;
+
+  --ok: #042819;
+  --warning: #2e1f00;
+  --fault: #460f0c;
+}
+
+/* ── inverse: a dark slate ground with light ink (the inverse surface), in either variant ─────────────────────────── */
+:root[data-tone='inverse'] {
+  --bg: #29322f;
+  --surface: #36413d;
+  --ink: #edf5f1;
+  --ink-2: #d5e1dc;
+  --ink-3: #bccac4;
+  --hair: rgba(237, 245, 241, 0.2);
+  --hair-strong: rgba(237, 245, 241, 0.46);
+  --accent: #8fe0d0;
+  --accent-strong: #b0efe3;
+  --sel: #8fe0d0;
+  --sel-ink: #03201b;
+  --blob: rgba(143, 224, 208, 0.12);
+
+  --ok: #6edc90;
+  --warning: #ffcf5c;
+  --fault: #ff9a90;
+}
+
+/* ── the stage: flat tone, with one soft circle in the bottom-right corner ────────────────────────────────────────── */
+.stage { background-image: radial-gradient(circle at 100% 100%, var(--blob) 0, transparent 46%); }
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.035em; line-height: 0.98; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 400; letter-spacing: -0.012em; line-height: 1.18; }
+.t-numeral { font-family: var(--font-sans); font-weight: 800; letter-spacing: -0.045em; line-height: 0.88; font-variant-numeric: tabular-nums; color: var(--accent); }
+.t-meta { font-family: var(--font-sans); font-weight: 500; letter-spacing: 0.03em; text-transform: none; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-size: 24px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.chip { font-family: var(--font-sans); font-size: 22px; font-weight: 500; letter-spacing: 0.02em; text-transform: none; color: var(--ink-2); border: 1px solid var(--hair-strong); }
+.chip.on { color: var(--sel-ink); background: var(--sel); border-color: transparent; }
+.rule { border-radius: var(--radius-pill); background: var(--accent); }
+.rule.accent { background: var(--accent); }
+
+/* emphasis: a tonal highlight, rounded */
+.mark { color: var(--sel-ink); background: var(--sel); padding: 0 0.22em; margin: 0 -0.05em; border-radius: 0.32em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
