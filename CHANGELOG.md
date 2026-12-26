@@ -16,7 +16,7 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   (4.5:1) of every text token (ink, accent, and the status colours ok/warning/fault) for every variant × tone, `CodeBlock`
   colours on `--code-bg` and the operator-UI accent. It reads hex and `rgb()` colours (numbers or percentages), `var()` fallbacks
   and `:root[data-x=y]` conditions, and reports what it cannot place (`:root.dark`, a `:root` rule inside `@media`, a colour with
-  missing channels) instead of guessing. A background with alpha is read as it sits on `bg`. Tests:
+  missing channels) instead of guessing. `--code-bg` must be opaque (a `CodeBlock` can sit on the stage, a panel or a sheet); a translucent `--surface` is read as it sits on `bg`. Tests:
   `tests/unit/theme-check.test.mjs`. From 0.9.x run `npm run upgrade` twice to get the script: the first run still executes the
   old `upgrade.mjs`, which does not know `scripts/theme-check.mjs`; the second copies it.
 - Vocabulary: **Theme** (art direction), **Variant** (a look switched live inside a theme: day/night) and **Tone** (the ground

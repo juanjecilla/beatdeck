@@ -164,13 +164,20 @@ test('contrastAudit reads percentage channels and var() fallbacks the way CSS do
   assert.deepEqual(fb.failures, []);
 });
 
-test('contrastAudit reads a translucent background as it sits on bg; bg itself must be opaque', () => {
+test('contrastAudit: bg and code-bg must be opaque; a translucent surface is read as it sits on bg', () => {
   const white = Object.fromEntries(CODE_TOKENS.filter((c) => c !== 'code-bg').map((c) => [c, '#ffffff']));
-  const dark = tokens({ bg: '#000000', surface: '#111111', ink: '#ffffff', 'ink-2': '#eeeeee', 'ink-3': '#dddddd', accent: '#ffffff', ok: '#66ff99', warning: '#ffdd66', fault: '#ff9999', ...white, 'code-bg': '#ffffff00' });
-  assert.deepEqual(contrastAudit(rootBlocks(css(dark)), { variants: {} }).failures, []); // clear white on black is black: white code reads
-  const half = contrastAudit(rootBlocks(css({ ...dark, 'code-bg': '#ffffff80' })), { variants: {} }); // half white on black is grey: it does not
-  assert.ok(half.failures.some((f) => f.startsWith('default: code-plain on code-bg')));
-  const bad = contrastAudit(rootBlocks(css({ ...dark, bg: 'rgba(0, 0, 0, 0.5)' })), { variants: {} });
+  const dark = tokens({ bg: '#000000', surface: 'rgba(255, 255, 255, 0.1)', ink: '#ffffff', 'ink-2': '#eeeeee', 'ink-3': '#dddddd', accent: '#ffffff', ok: '#66ff99', warning: '#ffdd66', fault: '#ff9999', ...white, 'code-bg': '#111111' });
+  const run = (over = {}) => contrastAudit(rootBlocks(css({ ...dark, ...over })), { variants: {} });
+  assert.deepEqual(run().failures, []); // a faint white veil on black is #1a1a1a: white ink reads
+  const veil = run({ surface: 'rgba(255, 255, 255, 0.9)' }); // 90% white on black is light grey: white ink does not
+  assert.ok(veil.failures.some((f) => f.startsWith('default: ink on surface')), veil.failures.join('\n'));
+  // a CodeBlock can sit on the stage, a panel or a sheet, so a code-bg with alpha has no backdrop to be read on
+  for (const clear of ['#ffffff00', '#ffffff80', 'rgba(0, 0, 0, 0.5)']) {
+    const a = run({ 'code-bg': clear });
+    assert.ok(a.failures.some((f) => /code-bg must be opaque/.test(f)), `${clear}: ${a.failures.join('\n')}`);
+    assert.ok(!a.failures.some((f) => /code-plain on code-bg/.test(f)), 'the code tokens are not read against a guessed backdrop');
+  }
+  const bad = run({ bg: 'rgba(0, 0, 0, 0.5)' });
   assert.ok(bad.failures.some((f) => /bg must be an opaque/.test(f)));
 });
 

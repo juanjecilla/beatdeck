@@ -20,13 +20,13 @@
 // <html data-variant="…" data-tone="…"> (rule specificity first, then source order), for every variant value × every tone
 // (+ none), and requires 4.5:1 for:
 //   · ink, ink-2, ink-3, accent on bg, and on surface (`contrast.surface: false` opts out: a theme whose panels re-scope the tokens)
-//   · every --code-* on --code-bg
+//   · every --code-* on --code-bg, which must be opaque (a code block sits on the stage, a panel or a sheet: its backdrop is not known)
 //   · ok, warning, fault on bg and surface, in every tone (a tone whose ground they do not read on restates them)
 //   · --op-accent on the operator UI (#161616), white on --op-accent-strong
 //   · `contrast.pairs` of theme.json: extra [foreground, background] token pairs (a token name or a #hex)
 // `contrast.decorative` lists tokens that are never text (they are reported, not failed).
 // Colours must be hex or rgb()/rgba() (or var(--other), fallbacks included): a token the checker cannot read is an error.
-// A background with alpha is read as it sits on `bg`, which must be opaque.
+// `bg` must be opaque. A translucent --surface, or a background in `contrast.pairs`, is read as sitting on `bg` (panels do).
 // Only top-level `:root` rules are read. `:root[data-x='y']` (quotes optional) is a condition; any other `:root` rule that sets
 // custom properties (`:root.dark`, `:root[data-x]`, one inside @media) cannot be placed, so it is an error, never ignored.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -227,7 +227,10 @@ export function contrastAudit(blocks, manifest) {
     const inks = ['ink', 'ink-2', 'ink-3', 'accent'];
     for (const fg of inks) pair(fg, 'bg');
     if (onSurface) for (const fg of inks) pair(fg, 'surface');
-    for (const k of CODE_TOKENS.filter((x) => x !== 'code-bg')) pair(k, 'code-bg');
+    // a CodeBlock sits on the stage, a panel or a sheet, so a translucent --code-bg has no backdrop we can know: it must be opaque
+    const codeBg = color('code-bg');
+    if (codeBg.c && codeBg.c.a < 1) failures.push(`${where}: code-bg must be opaque (a code block can sit on the stage, a panel or a sheet, so its backdrop is not known), got "${codeBg.raw}"`);
+    else for (const k of CODE_TOKENS.filter((x) => x !== 'code-bg')) pair(k, 'code-bg');
     // status colours are text on whatever ground the scene has: every tone either keeps ones that read there or restates them
     for (const fg of ['ok', 'warning', 'fault']) { pair(fg, 'bg'); if (onSurface) pair(fg, 'surface'); }
     pair('op-accent', OP_GROUND);
