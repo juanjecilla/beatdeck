@@ -1,0 +1,34 @@
+{
+  "name": "bauhaus",
+  "title": "Bauhaus",
+  "summary": "Geometric and primary: Jost, a cream ground, red, yellow and blue, square panels with a coloured bar, circle chips.",
+  "packages": [
+    "@fontsource-variable/jost"
+  ],
+  "fonts": [
+    "800 100px \"Jost Variable\"",
+    "500 100px \"Jost Variable\"",
+    "400 32px \"Jost Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["day", "night"],
+      "default": "day"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "red",
+    "07": "blue"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"],
+      ["blue", "bg"],
+      ["blue", "surface"]
+    ]
+  }
+}
