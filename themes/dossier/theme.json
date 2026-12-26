@@ -1,0 +1,31 @@
+{
+  "name": "dossier",
+  "title": "Dossier",
+  "summary": "A typed case file: cream paper with punched holes, typewriter type, boxed forms, typed-dot rules, a red rubber stamp.",
+  "packages": [
+    "@fontsource/special-elite",
+    "@fontsource/courier-prime"
+  ],
+  "fonts": [
+    "400 100px \"Special Elite\"",
+    "400 32px \"Courier Prime\"",
+    "700 32px \"Courier Prime\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["paper", "night"],
+      "default": "paper"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "manila",
+    "07": "manila"
+  },
+  "contrast": {
+    "pairs": []
+  }
+}

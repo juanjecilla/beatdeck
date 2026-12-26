@@ -1,0 +1,126 @@
+/*
+ * beatdeck · Dossier theme.
+ *
+ * A typed case file. Cream paper with three punched holes down the left edge, typewriter black ink (Courier Prime for the text,
+ * Special Elite for the big words), a boxed form panel with a hard paper shadow, typed dots for rules, and a red rubber stamp
+ * for emphasis. Variants: paper (the default) and night (the same file under a desk lamp: dark desk, cream ink). One tone:
+ * manila, a folder-coloured page for a section divider.
+ *
+ * Fonts: Courier Prime (SIL OFL) and Special Elite (Apache-2.0). npm: @fontsource/courier-prime, @fontsource/special-elite.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- dossier` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource/special-elite/latin-400.css';
+@import '@fontsource/courier-prime/latin-400.css';
+@import '@fontsource/courier-prime/latin-700.css';
+
+:root {
+  --font-sans: 'Courier Prime', 'Courier New', monospace;               /* the typewriter: sentences and labels */
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;      /* code stays a readable mono */
+  --font-display: 'Special Elite', 'Courier Prime', monospace;
+
+  /* shape (themes/kit/kit.css): square, a typed form box, a hard paper shadow */
+  --radius: 0px;
+  --radius-pill: 0px;
+  --border: 2px;
+  --rule-weight: 5px;
+  --frame: var(--ink);
+  --shadow: 6px 6px 0 var(--hair);
+
+  /* paper (the default) */
+  --bg: #eadfc4;
+  --surface: #f7f1e1;
+  --ink: #1b1a17;
+  --ink-2: #443f35;
+  --ink-3: #5f584a;
+  --hair: rgba(27, 26, 23, 0.2);
+  --hair-strong: rgba(27, 26, 23, 0.55);
+  --accent: #b3261e;            /* the rubber-stamp red */
+  --accent-strong: #8e1d17;
+  --desk: #cbbf9f;              /* what shows through a punched hole (decoration) */
+  --hole: rgba(27, 26, 23, 0.22);   /* the edge of a hole (decoration) */
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+  --op-accent: #e8c35a;
+  --op-accent-strong: #8e1d17;
+
+  /* code (CodeBlock): a carbon-black frame, an amber keyword */
+  --code-bg: #1a1814; --code-plain: #efe6cf; --code-kw: #e8a33d; --code-str: #9fd08a; --code-num: #ff9d7a;
+  --code-com: #9a907a; --code-doc: #b8ae96; --code-dtag: #9fd08a; --code-ann: #ff9d7a; --code-fn: #8fc9d6;
+  --code-type: #c9b2e8; --code-prop: #e8a0b8; --code-tag: #ff9d7a; --code-attr: #e8c35a; --code-flag: #8fc9d6; --code-var: #e8a0b8; --code-err: #ff7b6b;
+}
+
+/* ── night: the file under a desk lamp. A dark desk, cream ink, a salmon stamp ────────────────────────────────────── */
+:root[data-variant='night'] {
+  --bg: #1b1914;
+  --surface: #26231c;
+  --ink: #efe6cf;
+  --ink-2: #cfc4a8;
+  --ink-3: #a89d84;
+  --hair: rgba(239, 230, 207, 0.2);
+  --hair-strong: rgba(239, 230, 207, 0.5);
+  --accent: #ff7a66;
+  --accent-strong: #ffa595;
+  --desk: #0e0d0a;
+  --hole: rgba(239, 230, 207, 0.18);
+
+  --ok: #8fd9a0;
+  --warning: #f0c14b;
+  --fault: #ff8a7a;
+  --op-accent: #e8c35a;
+
+  --code-bg: #12110e;
+}
+
+/* ── manila: a folder-coloured page for a divider. The same on both variants (it follows them in the source) ──────── */
+:root[data-tone='manila'] {
+  --bg: #dcc283;
+  --surface: #ecdba8;
+  --ink: #1b1a17;
+  --ink-2: #3d3523;
+  --ink-3: #5a4a22;
+  --hair: rgba(27, 26, 23, 0.22);
+  --hair-strong: rgba(27, 26, 23, 0.55);
+  --accent: #8e1a10;
+  --accent-strong: #6e1409;
+  --desk: #b99f5f;
+  --hole: rgba(27, 26, 23, 0.25);
+
+  --ok: #0a5230;
+  --warning: #6b4600;
+  --fault: #8e1a10;
+}
+
+/* ── the stage: three punched holes down the left edge, outside the 100px safe margin ─────────────────────────────── */
+.stage {
+  background-image:
+    radial-gradient(circle at 54px 270px, var(--desk) 0 15px, var(--hole) 16px 18px, transparent 19px),
+    radial-gradient(circle at 54px 540px, var(--desk) 0 15px, var(--hole) 16px 18px, transparent 19px),
+    radial-gradient(circle at 54px 810px, var(--desk) 0 15px, var(--hole) 16px 18px, transparent 19px);
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 400; letter-spacing: -0.02em; line-height: 1.22; }
+.t-numeral { font-family: var(--font-display); font-weight: 400; letter-spacing: 0; line-height: 1; }
+.t-meta { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-size: 24px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
+.t-eyebrow::before { content: '§ '; }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a chip is a typed tag; the one that is on is struck in solid ink */
+.chip { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.1em; }
+.chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+/* a rule is a row of typed dots */
+.rule { height: 0; background: none; border-top: var(--rule-weight) dotted var(--ink); }
+.rule.accent { border-top-color: var(--accent); }
+
+/* emphasis: a rubber stamp, slightly crooked. It is an inline-block, so keep it to a short phrase that fits one line */
+.mark { display: inline-block; color: var(--accent); border: 3px solid var(--accent); padding: 0 0.28em; transform: rotate(-2deg); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; line-height: 1.25; }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); the paper shadow goes in box-shadow */
+.bd-code { box-shadow: 6px 6px 0 var(--hair); }
