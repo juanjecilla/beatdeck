@@ -37,6 +37,14 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   with sparse stars, a yellow highlighter and a paper tone for logos; no font package). New font packages:
   `@fontsource-variable/space-grotesk`, `@fontsource-variable/fraunces` and `@fontsource/rye` (all SIL OFL 1.1); they are removed
   from a talk by `init --theme` unless it uses their theme.
+- **Four print themes**, new looks written for the collection (each with its own README, preview and `theme:check` at 0 failures):
+  **brutalist** (Anton capitals, 4px black outlines, hard offset shadows, one yellow fill; day and night, a yellow tone),
+  **bauhaus** (Jost, cream, the three primaries, a coloured top bar on panels, circle chips, a three-colour strip; day and night,
+  red and blue tones), **riso** (a risograph print: pink and blue spot inks, a headline printed out of register, a halftone edge;
+  day and night, pink and blue tones) and **gazette** (a newspaper front page: Playfair Display and Source Serif, double rules, a
+  masthead rule; day and night, a red banner tone). New font packages, all SIL OFL 1.1: `@fontsource/anton`,
+  `@fontsource-variable/archivo`, `@fontsource-variable/jost`, `@fontsource-variable/bricolage-grotesque`,
+  `@fontsource-variable/playfair-display` and `@fontsource-variable/source-serif-4`.
 - **`npm run init -- --theme <name>`** takes any theme of the collection (`neutral` and `light` work as before; an unknown name
   stops before anything is deleted and lists the valid ones). It wires the theme module into `deck/index.tsx` (the imports,
   `fonts`, `variants`, `VariantToggle`, `ToneTheme` and a `deck/tones.ts`), sets the page's colour scheme from the theme's room and
