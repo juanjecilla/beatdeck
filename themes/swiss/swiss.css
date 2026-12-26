@@ -79,6 +79,10 @@
   --hair-strong: rgba(255, 255, 255, 0.7);
   --accent: #ffffff;
   --accent-strong: #ffe3e6;
+  /* status is text on this ground: on strong red only near-white reads (4.5:1), so the three differ by tint, not hue */
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
 }
 :root[data-tone='black'] {
   --bg: #111111;
@@ -90,6 +94,7 @@
   --hair-strong: rgba(255, 255, 255, 0.5);
   --accent: #ff3b4f;
   --accent-strong: #ff6b7a;
+  --ok: #3ccf91; --warning: #ffbd2e; --fault: #ff6b6b; /* the night set: light on dark, in both variants */
 }
 :root[data-tone='grey'] {
   --bg: #e6e6e2;

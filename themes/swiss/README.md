@@ -52,7 +52,7 @@ To rebrand, change the red in four places in `swiss.css`: `--accent` and `--acce
 
 - **Statements never wrap** (`white-space: nowrap`, as in every beatdeck theme). Inter 800 is wide: a 200 px statement fits about 12 characters in 1620 px. Break a long title into two `t-statement` lines yourself.
 - **On the red tone the accent is white**, the same as the ink. Emphasis there comes from `.mark`'s underline, not from colour: do not tell two things apart by accent on red.
-- **Status colours** (`--ok`, `--warning`, `--fault`) are checked on the base ground only. Do not use them on the red or black tones.
+- **Status colours** (`--ok`, `--warning`, `--fault`) are checked on every ground. On the black tone they are the night set (light on dark). On the red tone only near-white reads (4.5:1), so the three differ by tint (mint, cream, white), not hue: say what a status means in words as well, never by its colour alone.
 - **A panel has no ground.** It is a 14 px rule over its content, so it cannot hold a screenshot's edge. Give a screenshot its own outline: `border: 3px solid var(--ink)`.
 - **The code frame keeps a 1 px border** (`CodeBlock` sizes its text for it). The heavy outline is a `box-shadow` spread; do the same if you restyle it.
 - **Inter is not Helvetica.** It has the proportions the style is known for, and a free licence. If a brand mandates Helvetica Neue, that is a licence of its own: replace `--font-sans`, and the weights in `theme.json` `fonts`.
