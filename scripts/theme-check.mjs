@@ -17,7 +17,7 @@
 //     outside `:root` a text colour (`color:`) is a var(), never a literal, so that the contrast check sees it
 //     (a literal that is not text, or not meant to be read, carries a `/* decorative */` comment after it)
 //   · index.ts imports neutral.css → kit/kit.css → ./<name>.css, and exports fonts and variants (and darkVariant when theme.json has one), and reads only keys theme.json declares
-//   · every font spec is "[italic] <weight> <size>px <family>"; every text colour outside :root is a var() (or inherit/currentColor/unset)
+//   · every font spec is "[italic] <weight> <size>px <family>"; every text colour outside :root is a var() (or inherit/currentColor/unset), and so is every colour token the audit reads
 //   · every non-default variant value has a [data-variant='…'] rule; a theme with `tones` has [data-tone='…'] rules
 //   · README.md; links in it carry "checked YYYY-MM-DD"
 // Contrast: it cascades neutral.css → kit.css → <name>.css the way the browser would for
@@ -562,6 +562,23 @@ const TOKEN_OR_INHERITED = /^(?:var\(|inherit\b|currentcolor\b|unset\b)/i;
 const DECORATIVE_MARK = '\u0000';
 
 /**
+ * The rules whose selector is not made of `:root` alone: { selector, body }. Comments are read first: a commented-out
+ * declaration is not one, a brace in a comment is not a rule, and `/* decorative *\/` leaves DECORATIVE_MARK behind.
+ * (`html:root`, `html[data-variant=…]`, `.stage` and `:root, .stage` all count as outside: the cascade reads `:root` only.)
+ */
+function* rulesOutsideRoot(css) {
+  const clean = css
+    .replace(/\/\*([\s\S]*?)\*\//g, (_, c) => (/decorative/i.test(c) ? ` ${DECORATIVE_MARK} ` : ' '))
+    // a statement at-rule (`@import '@fontsource/x';`, `@charset`, `@layer a, b;`) has no block: left in, the `@` inside its string
+    // starts the next rule's selector in the middle of it (`fontsource/x'; :root`) and `:root` no longer looks like `:root`
+    .replace(/@[\w-]+[^{};]*;/g, ' ');
+  for (const m of clean.matchAll(/([^{}@]+?)\s*{([^{}]*)}/g)) {
+    const selector = m[1].replace(/\s+/g, ' ').trim();
+    if (selector && !ROOT_ONLY.test(selector)) yield { selector, body: m[2] };
+  }
+}
+
+/**
  * `color:` declarations outside `:root` whose value is not a `var()` (the contrast check reads tokens only, so any other
  * text colour (a hex, a named colour, rgb(), color-mix()…) would escape it). `inherit`, `currentColor` and `unset` add no
  * colour of their own and pass. `/* decorative *\/` right after the declaration, or before its `;`, opts it out.
@@ -570,14 +587,36 @@ const DECORATIVE_MARK = '\u0000';
  */
 export function literalTextColors(css) {
   const out = [];
-  const clean = css.replace(/\/\*([\s\S]*?)\*\//g, (_, c) => (/decorative/i.test(c) ? ` ${DECORATIVE_MARK} ` : ' '));
-  for (const m of clean.matchAll(/([^{}@]+?)\s*{([^{}]*)}/g)) {
-    const selector = m[1].replace(/\s+/g, ' ').trim();
-    if (!selector || ROOT_ONLY.test(selector)) continue;
-    for (const d of m[2].matchAll(/(?<![\w-])color\s*:\s*([^;}]+?)\s*(;|$)\s*(\u0000)?/gi)) {
+  for (const { selector, body } of rulesOutsideRoot(css)) {
+    for (const d of body.matchAll(/(?<![\w-])color\s*:\s*([^;}]+?)\s*(;|$)\s*(\u0000)?/gi)) {
       const decorative = !!d[3] || d[1].includes(DECORATIVE_MARK);
       const value = d[1].replace(DECORATIVE_MARK, '').trim();
       if (!TOKEN_OR_INHERITED.test(value) && !decorative) out.push({ selector, value });
+    }
+  }
+  return out;
+}
+
+/** The colour tokens `contrastAudit` reads. Hairlines, `--accent-strong` and the font stacks draw no text it judges. */
+const AUDITED_TOKENS = new Set(['bg', 'surface', 'ink', 'ink-2', 'ink-3', 'accent', 'ok', 'warning', 'fault', 'op-accent', 'op-accent-strong', ...CODE_TOKENS]);
+
+/**
+ * Declarations of a token the contrast audit reads (AUDITED_TOKENS) under a selector other than `:root`, whose value is
+ * not a `var()`: { selector, token, value }. The cascade reads `:root` rules only, so `html[data-variant='night'] { --ink: #fff }`
+ * or `.stage { --bg: #000 }` would change a colour the audit never sees. A `var()` (and `inherit`/`unset`) is fine: the kit's
+ * `.bd-code { --ink: var(--code-plain) }` re-scopes onto tokens that are judged where they are declared. `/* decorative *\/`
+ * opts a declaration out. Custom property names are case-sensitive (`--Ink` is not `--ink`). `extraTokens` are the
+ * token names a theme lists in `contrast.pairs`: the audit reads those too.
+ */
+export function literalTokenOverrides(css, extraTokens = []) {
+  const audited = new Set([...AUDITED_TOKENS, ...extraTokens]);
+  const out = [];
+  for (const { selector, body } of rulesOutsideRoot(css)) {
+    for (const d of body.matchAll(/(?<![\w-])--([\w-]+)\s*:\s*([^;}]+?)\s*(;|$)\s*(\u0000)?/g)) {
+      if (!audited.has(d[1])) continue;
+      const decorative = !!d[4] || d[2].includes(DECORATIVE_MARK);
+      const value = d[2].replace(DECORATIVE_MARK, '').trim();
+      if (!TOKEN_OR_INHERITED.test(value) && !decorative) out.push({ selector, token: d[1], value });
     }
   }
   return out;
@@ -691,6 +730,8 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
         need(toneRules.has(tone), `theme.json: tones["${scene}"] is "${tone}", which has no :root[data-tone='${tone}'] rule`);
       }
     }
+    const pairTokens = (Array.isArray(manifest.contrast?.pairs) ? manifest.contrast.pairs : []).filter(isPair).flat().filter((t) => !t.startsWith('#'));
+    for (const l of literalTokenOverrides(css, pairTokens)) errors.push(`${name}.css: \`${l.selector}\` sets --${l.token}: ${l.value} outside :root. The contrast check reads :root rules only: declare the colour as a token in :root and point at it with var(), or add /* decorative */ after it`);
     for (const l of literalTextColors(css)) errors.push(`${name}.css: \`${l.selector}\` sets color: ${l.value} outside :root. Use a token so the contrast check sees it, or add /* decorative */ after it`);
   }
 

@@ -45,7 +45,9 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   `variants` only, as the contract says; its manifest and `darkVariant` come from `theme.json`.
 - `theme:check` also fails a theme whose variant axis is not named `look`, whose `tones` do not match its CSS, that sets a text
   colour outside `:root` that is not a `var()` (a hex, a named colour, `rgb()`, `color-mix()`: it would escape the contrast
-  check; `inherit`, `currentColor` and `unset` pass, as does `/* decorative */`; comments are read first), whose `theme.json`
+  check; `inherit`, `currentColor` and `unset` pass, as does `/* decorative */`; comments are read first) or a literal value
+  for a colour token the audit reads (`--ink`, `--bg`, `--code-*`…) under any selector but `:root` (`html[data-variant='night']`,
+  `.stage`: the cascade would never see it; a `var()` passes), whose `theme.json`
   names a `darkVariant` that `index.ts` does not export, whose font specs are not `[italic] <weight> <size>px <family>`, or that
   opts out of the surface check (`"contrast": { "surface": false }`) without listing its panel's status colours. The old
   `"tones": true` is accepted with a warning.

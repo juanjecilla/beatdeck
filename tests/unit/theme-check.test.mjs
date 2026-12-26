@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, literalTextColors, missingFonts, nonCssWhitespace, parseColor, parseFontSpec, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules, weightRange } from '../../scripts/theme-check.mjs';
+import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, literalTextColors, literalTokenOverrides, missingFonts, nonCssWhitespace, parseColor, parseFontSpec, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules, weightRange } from '../../scripts/theme-check.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
 const ABS = (hex) => parseColor(hex);
@@ -827,6 +827,40 @@ test('literalTextColors: the property name and :root ignore case, like in a brow
   assert.deepEqual(literalTextColors(':ROOT { color: #fff } :Root[data-variant=night] { COLOR: #000 }'), []); // :root rules are not judged here
   assert.deepEqual(literalTextColors('.a:ROOT { color: #fff }').map((f) => f.selector), ['.a:ROOT']); // only a selector that IS :root is exempt
   assert.deepEqual(literalTextColors('.a { --COLOR: #fff; background-COLOR: #fff }'), []); // a longer name is not `color`
+});
+
+test('literalTokenOverrides: a colour the audit reads must not be set to a literal under a selector the cascade does not read', () => {
+  const found = (c) => literalTokenOverrides(c).map((f) => `${f.selector} { --${f.token}: ${f.value} }`);
+  // each of these changes a colour the cascade never sees, so the audit would pass what the browser draws
+  assert.deepEqual(found('html[data-variant=night] { --ink: #ffffff }'), ['html[data-variant=night] { --ink: #ffffff }']);
+  assert.deepEqual(found('html:root { --bg: #000000 }'), ['html:root { --bg: #000000 }']);
+  assert.deepEqual(found('.stage { --accent: red; --code-bg: #101010; --op-accent: #fff }'), ['.stage { --accent: red }', '.stage { --code-bg: #101010 }', '.stage { --op-accent: #fff }']);
+  assert.deepEqual(found(':root, .stage { --ink: #111111 }'), [':root, .stage { --ink: #111111 }']);
+  assert.deepEqual(found('@media (min-width: 1px) { .a { --surface: rgb(0 0 0) } }'), ['.a { --surface: rgb(0 0 0) }']);
+  assert.deepEqual(found('.a { --ink: color-mix(in srgb, var(--ink) 80%, transparent) }'), ['.a { --ink: color-mix(in srgb, var(--ink) 80%, transparent) }']);
+  // these are read by the cascade, are a var() (judged where it is declared), or are not a colour the audit reads
+  assert.deepEqual(found(":root { --ink: #fff } :ROOT[data-variant='night'] { --ink: #000 } :root[data-variant=night][data-tone=sun], :root[data-tone=sun] { --bg: #123456 }"), []);
+  assert.deepEqual(found('.bd-code { --ink: var(--code-plain); --accent: var(--code-fn, #fff); --ink-2: inherit; --ink-3: unset }'), []);
+  assert.deepEqual(found('.panel { --hair: rgba(20, 18, 15, 0.22); --hair-strong: #000; --accent-strong: #123456; --font-sans: serif }'), []);
+  assert.deepEqual(found('.a { --my-ink: #fff; --Ink: #fff; --ink-x: #fff; ink: #fff; --code-bgx: #000 }'), []); // custom property names are case-sensitive
+  assert.deepEqual(found('.a { --ink: #fff; /* decorative */ } .b { --bg: #000 /* decorative */; }'), []);
+  assert.deepEqual(found('.a { /* --ink: #fff; */ color: var(--ink) }'), []); // a commented-out declaration is not one
+  // an @import of a scoped package ends in a `;` and holds an `@`: it must not leak into the next rule's selector (it made `:root` look like another selector)
+  const imported = ":root { --ink: #111111; color: #fff }";
+  for (const head of ["@import '@fontsource/inter/400.css';", '@charset "utf-8"; @import url("@fontsource-variable/fraunces/opsz-italic.css");', '@layer base, theme;']) {
+    assert.deepEqual(found(`${head} ${imported}`), [], head);
+    assert.deepEqual(literalTextColors(`${head} ${imported}`), [], head);
+    assert.deepEqual(found(`${head} .a { --ink: #fff }`), ['.a { --ink: #fff }'], head); // and a real override after it is still found
+  }
+  assert.deepEqual(found('@font-face { font-family: X; src: url(x.woff2) } @media (min-width: 1px) { .a { --bg: #000 } }'), ['.a { --bg: #000 }']); // block at-rules are left alone
+  // a token a theme lists in contrast.pairs is read by the audit too
+  assert.deepEqual(literalTokenOverrides('.panel { --sheet-ink: #000000; --sheet-x: #fff }', ['sheet-ink']).map((f) => f.token), ['sheet-ink']);
+  const withPairs = lint({ manifest: { ...good().manifest, contrast: { pairs: [['sheet-ink', 'sheet'], ['#ffffff', 'sheet']] } }, css: good().css + ' :root { --sheet-ink: #111111; --sheet: #ffffff; } .panel { --sheet-ink: #eeeeee; --sheet: var(--bg); }' }).errors;
+  assert.deepEqual(withPairs.filter((m) => /outside :root/.test(m)).map((m) => (m.match(/--[\w-]+: [#\w]+/) ?? [])[0]), ['--sheet-ink: #eeeeee'], withPairs.join('\n'));
+  // the contract reports it, naming the selector, the token and the value; the kit's own re-scoping passes
+  const e = lint({ css: good().css + ' html[data-variant=night] { --ink: #ffffff; }' }).errors;
+  assert.ok(e.some((m) => m.includes('html[data-variant=night]') && m.includes('--ink') && m.includes('#ffffff') && /outside :root/.test(m)), e.join('\n'));
+  assert.deepEqual(lint({ css: good().css + ' .bd-code { --ink: var(--code-plain); }' }).errors, []);
 });
 test('contractLint: a darkVariant in theme.json needs `export const darkVariant` in index.ts (init imports it)', () => {
   const g = good();
