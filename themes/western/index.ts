@@ -7,5 +7,4 @@ import theme from './theme.json';
 
 export const fonts: string[] = theme.fonts;
 export const variants = theme.variants;
-export const darkVariant: string | undefined = theme.darkVariant;
 export default theme;
