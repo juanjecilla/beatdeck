@@ -1,0 +1,105 @@
+/*
+ * beatdeck · Western theme.
+ *
+ * A wanted poster. Sand paper, dark brown ink, a burnt-ochre accent, Rye (a Tuscan slab) for titles and numerals and
+ * Inter for everything you have to read. Squared corners, a double rule, a double frame round the stage. One look and
+ * one tone: night, an inverted ground (dark leather, sand type) for an intertitle, like a film title card.
+ *
+ * Harvested from the Adaptive Layouts talk's western.css, built for a stream: the body stays Inter so that it survives
+ * video compression. The talk's franchise-flavoured intertitle names are not part of the theme.
+ *
+ * Fonts: Rye, Inter, JetBrains Mono (SIL OFL). Local npm packages.
+ *
+ * Contract (themes/README.md): every token below is hex or rgba() so that `npm run theme:check -- western` can read it;
+ * a text colour outside :root is a var().
+ */
+@import '@fontsource/rye/latin-400.css';
+
+:root {
+  --font-display: 'Rye', Georgia, serif;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): squared, 2 px ink outlines; a code frame keeps 1 px and adds a ring (see .bd-code below) */
+  --radius: 3px;
+  --radius-pill: 2px;
+  --border: 2px;
+  --rule-weight: 6px;
+  --frame: var(--ink);
+  --shadow: none;
+
+  --bg: #e8d3a9;
+  --surface: #f4e6c6;
+  --ink: #2b1d14;
+  --ink-2: #4d3e2f;
+  --ink-3: #5f4f3c;
+  --hair: rgba(43, 29, 20, 0.22);
+  --hair-strong: rgba(43, 29, 20, 0.4);
+  --accent: #8a3b0c;
+  --accent-strong: #6e2e09;
+  --ochre: #b5651d; /* decoration only (rules, frames): never text */
+
+  --ok: #2f5d2a;
+  --warning: #7a4f00;
+  --fault: #8e1b13;
+  --op-accent: #e0a45a;
+  --op-accent-strong: #9a4f10;
+
+  /* code (CodeBlock): dark leather, with amber for keywords, in a sand deck too */
+  --code-bg: #24170e; --code-plain: #f1e2bd; --code-kw: #e8a65d; --code-str: #b5d18a; --code-num: #eaa088;
+  --code-com: #b09a7a; --code-doc: #c4b48c; --code-dtag: #9fcfb0; --code-ann: #e6c76e; --code-fn: #8fc4d9;
+  --code-type: #d9b86a; --code-prop: #d6a2b8; --code-tag: #e8a65d; --code-attr: #d9b86a; --code-flag: #8fc4d9; --code-var: #d6a2b8; --code-err: #ff8a7a;
+}
+
+/* ── night: an intertitle. Dark leather, sand type, amber accent. Inverts the whole stage and its chrome ─────────── */
+:root[data-tone='night'] {
+  --bg: #1e130c;
+  --surface: #2c1c11;
+  --ink: #f1e2bd;
+  --ink-2: #d9c79f;
+  --ink-3: #bba67f;
+  --hair: rgba(241, 226, 189, 0.24);
+  --hair-strong: rgba(241, 226, 189, 0.45);
+  --accent: #e0a45a;
+  --accent-strong: #f0b870;
+  --ochre: #c98a3d;
+
+  --ok: #9bd68f;
+  --warning: #f2c35a;
+  --fault: #ff9c8a;
+}
+
+/* ── the stage: a double frame, as on a wanted poster. Inset shadows paint under the content ─────────────────────── */
+.stage {
+  box-shadow:
+    inset 0 0 0 22px var(--bg),
+    inset 0 0 0 28px var(--ochre),
+    inset 0 0 0 31px var(--bg),
+    inset 0 0 0 33px var(--ochre);
+  transition: background 400ms, box-shadow 400ms;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* Rye is the poster voice: titles and numerals. It has one weight, so it never goes bold. */
+.t-statement { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.01em; line-height: 1; white-space: nowrap; }
+.t-numeral { font-family: var(--font-display); font-weight: 400; letter-spacing: 0; line-height: 0.85; }
+/* Inter holds what has to be read on a stream: heavier than neutral, with capitals for labels */
+.t-editorial { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.02em; line-height: 1.08; }
+.t-meta { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-weight: 700; font-size: 24px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a panel is a printed card: an ink outline and a thin ochre line inside it */
+.panel { padding: 34px 38px; box-shadow: inset 0 0 0 6px var(--surface), inset 0 0 0 7px var(--ochre); }
+.chip { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.14em; }
+.chip.on { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+
+/* the double rule of the poster frame */
+.rule { height: 0; background: none; border-top: var(--rule-weight) double var(--ochre); }
+.rule.accent { background: none; border-top-color: var(--accent); }
+
+/* emphasis: accent colour with a double underline in ochre */
+.mark { color: var(--accent); text-decoration: underline double var(--ochre); text-decoration-thickness: 0.07em; text-underline-offset: 0.16em; }
+
+/* the code frame: 1 px border (CodeBlock sizes its text for it) plus a 1 px ring, so it reads as the 2 px of a panel */
+.bd-code { box-shadow: 0 0 0 1px var(--frame); }

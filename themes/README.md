@@ -16,6 +16,11 @@ npm run init -- --title "My talk" --author "Your Name" --lang en --theme swiss
 |---|---|---|---|---|---|
 | ![poster](../docs/media/themes/poster-thumb.png) | [**poster**](poster/) | A series of posters: a full-bleed colour per scene, a high-contrast serif, cream sheets with a hard shadow, a giant outlined number. Best for a talk told as a story. | day · night | both | Fraunces, Inter |
 | ![swiss](../docs/media/themes/swiss-thumb.png) | [**swiss**](swiss/) | International Typographic Style: white, one red, Inter 800, flush left, hard rules instead of cards. Best for a talk that argues. | day · night | both | Inter |
+| ![editorial](../docs/media/themes/editorial-thumb.png) | [**editorial**](editorial/) | A long-read magazine: grotesque headline with one word in light italic serif, warm ink, one coral accent, a full-coral section opener. Best for a talk told in sentences. | night · paper | both | Space Grotesk, Fraunces |
+| ![house](../docs/media/themes/house-thumb.png) | [**house**](house/) | A developer-docs page: faint grid, soft 14 px cards, mono labels, one signal green as a highlighter and a blinking caret. Best for talks about tools and code. | day · night | both | Space Grotesk |
+| ![western](../docs/media/themes/western-thumb.png) | [**western**](western/) | A wanted poster: sand paper, dark brown ink, burnt ochre, Rye titles, a double frame; a dark intertitle tone. Best for a story with humour, on a stream. | none (night tone) | bright | Rye, Inter |
+| ![inspector](../docs/media/themes/inspector-thumb.png) | [**inspector**](inspector/) | A browser inspector's panes: dot grid, big rounded panels, pill chips, one blue, a selection box for emphasis. Best for talks about tools, testing and accessibility. | day · night | both | Inter |
+| ![starfield](../docs/media/themes/starfield-thumb.png) | [**starfield**](starfield/) | Space-black stage with sparse stars, off-white type, one yellow highlighter, a cold-blue opening line; a paper tone for logos. Best for keynote-style talks with a stance, in a dark room. | none (paper tone) | dark | Inter |
 
 **Room** is what the theme was checked for: `bright` (a lit room, a projector), `dark` (a dark room, a stream) or `both` (a variant for each, key **T**).
 

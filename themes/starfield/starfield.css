@@ -1,0 +1,102 @@
+/*
+ * beatdeck · Starfield theme.
+ *
+ * A space-black stage with a sparse starfield, off-white type, one yellow used as a highlighter, and a cold blue for the
+ * line that opens a scene. One look (dark) and one tone: paper, a light stage for the beats that need a white ground
+ * (logos, screenshots, a wall of frameworks).
+ *
+ * Harvested from the Dev Wars talk's devwars.css: its colours, type and highlighter. The talk's crawl, loader and
+ * full-bleed photo layers stay in the talk.
+ *
+ * Fonts: Inter, JetBrains Mono (SIL OFL), already in beatdeck: this theme needs no font package.
+ *
+ * Contract (themes/README.md): every token below is hex or rgba() so that `npm run theme:check -- starfield` can read it;
+ * a text colour outside :root is a var().
+ */
+
+:root {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): sharp, a hairline outline, no shadow */
+  --radius: 4px;
+  --radius-pill: 2px;
+  --border: 1px;
+  --rule-weight: 4px;
+  --frame: var(--hair-strong);
+  --shadow: none;
+
+  --bg: #050507;
+  --surface: #0f1015;
+  --ink: #f4f2ea;
+  --ink-2: #bdbcb5;
+  --ink-3: #8f8e89;
+  --hair: rgba(244, 242, 234, 0.14);
+  --hair-strong: rgba(244, 242, 234, 0.28);
+  --accent: #ffe81f;
+  --accent-strong: #ffd400;
+  --blue: #4bd5ee;      /* the cold blue of an opening line (.t-eyebrow) */
+  --hl: #ffe81f;        /* the highlighter: a fill that carries --hl-ink */
+  --hl-ink: #0b0b0c;
+  --star: rgba(244, 242, 234, 0.6);       /* the starfield on the stage (decoration) */
+  --star-dim: rgba(244, 242, 234, 0.3);
+
+  --ok: #4be3a0;
+  --warning: #ffb02e;
+  --fault: #ff6b6b;
+  --op-accent: #ffe81f;
+  --op-accent-strong: #8a6d00;
+
+  /* code (CodeBlock): yellow keywords, cold-blue strings */
+  --code-bg: #0d0e14; --code-plain: #f4f2ea; --code-kw: #ffe81f; --code-str: #4bd5ee; --code-num: #ff9f6b;
+  --code-com: #8b90a0; --code-doc: #a3a8b8; --code-dtag: #7de3c3; --code-ann: #ffb86b; --code-fn: #9ec5ff;
+  --code-type: #c9a6ff; --code-prop: #f5a3d0; --code-tag: #ff9f6b; --code-attr: #ffd966; --code-flag: #9ec5ff; --code-var: #f5a3d0; --code-err: #ff7b7b;
+}
+
+/* ── paper: a light stage for beats that need a white ground. Yellow cannot be text on it: the accent is the ink ──── */
+:root[data-tone='paper'] {
+  --bg: #f2efe6;
+  --surface: #ffffff;
+  --ink: #0b0b0c;
+  --ink-2: #44433f;
+  --ink-3: #5b5a55;
+  --hair: rgba(11, 11, 12, 0.15);
+  --hair-strong: rgba(11, 11, 12, 0.3);
+  --accent: #0b0b0c;
+  --accent-strong: #0b0b0c;
+  --blue: #0a6a80;
+  --star: transparent;
+  --star-dim: transparent;
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3261e;
+}
+
+/* ── the stage: a sparse starfield. Six layers with unrelated tile sizes, so the repeat is not seen ───────────────── */
+.stage {
+  background-image:
+    radial-gradient(1.6px 1.6px at 37px 61px, var(--star) 98%, transparent),
+    radial-gradient(1.2px 1.2px at 143px 207px, var(--star-dim) 98%, transparent),
+    radial-gradient(1.4px 1.4px at 251px 113px, var(--star) 98%, transparent),
+    radial-gradient(1px 1px at 91px 29px, var(--star-dim) 98%, transparent),
+    radial-gradient(1.8px 1.8px at 310px 340px, var(--star) 98%, transparent),
+    radial-gradient(1px 1px at 400px 120px, var(--star-dim) 98%, transparent);
+  background-size: 331px 277px, 257px 307px, 419px 353px, 223px 191px, 523px 457px, 467px 389px;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.04em; line-height: 0.95; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 500; letter-spacing: -0.035em; line-height: 1.1; }
+.t-numeral { font-family: var(--font-sans); font-weight: 200; letter-spacing: -0.05em; line-height: 0.8; font-variant-numeric: tabular-nums; }
+.t-meta { font-family: var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-mono); font-size: 24px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--blue); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a panel is a data pad: a hairline card with a yellow bar down its left edge */
+.panel { padding: 30px 36px; border-left: 6px solid var(--hl); }
+.chip.on { color: var(--hl-ink); background: var(--hl); border-color: var(--hl); }
+.rule.accent { background: var(--hl); }
+
+/* emphasis: the yellow highlighter with near-black ink, on both grounds */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.16em; margin: 0 -0.04em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

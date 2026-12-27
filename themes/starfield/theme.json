@@ -1,0 +1,25 @@
+{
+  "name": "starfield",
+  "title": "Starfield",
+  "summary": "A space-black stage with a sparse starfield, off-white type, a yellow highlighter, a cold-blue opening line and a paper tone for logos.",
+  "packages": [],
+  "fonts": [
+    "600 100px \"Inter Variable\"",
+    "500 100px \"Inter Variable\"",
+    "200 100px \"Inter Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {},
+  "room": "dark",
+  "tones": {
+    "02": "paper",
+    "07": "paper"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"],
+      ["blue", "bg"],
+      ["blue", "surface"]
+    ]
+  }
+}

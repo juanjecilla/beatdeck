@@ -1,0 +1,25 @@
+{
+  "name": "western",
+  "title": "Western",
+  "summary": "A wanted poster: sand paper, dark brown ink, burnt ochre, Rye titles, a double frame, and a dark intertitle tone.",
+  "packages": [
+    "@fontsource/rye"
+  ],
+  "fonts": [
+    "400 100px \"Rye\"",
+    "600 100px \"Inter Variable\"",
+    "700 32px \"Inter Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {},
+  "room": "bright",
+  "tones": {
+    "02": "night",
+    "07": "night"
+  },
+  "contrast": {
+    "pairs": [
+      ["bg", "accent"]
+    ]
+  }
+}

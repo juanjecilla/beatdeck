@@ -1,0 +1,32 @@
+{
+  "name": "house",
+  "title": "House",
+  "summary": "A developer-docs look: soft cards on a faint grid, mono labels, one signal green, with a highlighter and a blinking caret.",
+  "packages": [
+    "@fontsource-variable/space-grotesk"
+  ],
+  "fonts": [
+    "600 100px \"Space Grotesk Variable\"",
+    "500 100px \"Space Grotesk Variable\"",
+    "300 100px \"Space Grotesk Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["day", "night"],
+      "default": "day"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "green",
+    "07": "green"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"]
+    ]
+  }
+}

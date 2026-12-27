@@ -1,0 +1,30 @@
+{
+  "name": "inspector",
+  "title": "Inspector",
+  "summary": "A browser inspector's panes: a dot grid, big rounded panels, pill chips, one blue, and a selection box for emphasis.",
+  "packages": [],
+  "fonts": [
+    "700 100px \"Inter Variable\"",
+    "500 100px \"Inter Variable\"",
+    "300 100px \"Inter Variable\"",
+    "600 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["day", "night"],
+      "default": "day"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "blue",
+    "07": "blue"
+  },
+  "contrast": {
+    "pairs": [
+      ["accent", "sel"]
+    ]
+  }
+}

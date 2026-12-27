@@ -1,0 +1,107 @@
+/*
+ * beatdeck · Editorial theme.
+ *
+ * A long-read magazine at night: a near-black ground, warm off-white ink and one coral accent. Headlines are Space
+ * Grotesk 500 with the one word that matters set in Fraunces italic light; quotes are Fraunces light; labels are mono
+ * capitals. Two variants of one look (night, as designed; paper, the same type on warm paper) and one tone (coral:
+ * a full-coral ground for a section opener).
+ *
+ * Harvested from the Slidev accessibility talk's style.css (the CDN @import there is replaced by local packages).
+ *
+ * Fonts: Space Grotesk, Fraunces (variable, with the optical-size axis), JetBrains Mono (SIL OFL). Local npm packages.
+ *
+ * Contract (themes/README.md): every token below is hex or rgba() so that `npm run theme:check -- editorial` can read it;
+ * a text colour outside :root is a var().
+ */
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/fraunces/opsz.css';
+@import '@fontsource-variable/fraunces/opsz-italic.css';
+
+:root {
+  --font-sans: 'Space Grotesk Variable', system-ui, sans-serif;
+  --font-serif: 'Fraunces Variable', Georgia, serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): small radii, hairline outlines, no shadow */
+  --radius: 4px;
+  --radius-pill: 2px;
+  --border: 1px;
+  --rule-weight: 2px;
+  --frame: var(--hair-strong);
+  --shadow: none;
+
+  /* night: the look as designed */
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --ink: #f5f1e8;
+  --ink-2: #b4aea4;
+  --ink-3: #a09a8e;
+  --hair: #2a2722;
+  --hair-strong: #4a453c;
+  --accent: #ff6d52;
+  --accent-strong: #ff8a6c;
+
+  --ok: #7ddc9a;
+  --warning: #ffd479;
+  --fault: #ff8a7a;
+  --op-accent: #ff8a6c;
+  --op-accent-strong: #c2371a;
+
+  /* code (CodeBlock): a warm dark frame in both variants */
+  --code-bg: #16140f; --code-plain: #f5f1e8; --code-kw: #ff8a6c; --code-str: #b9e58b; --code-num: #c4a8ff;
+  --code-com: #a09a8e; --code-doc: #b5c4a0; --code-dtag: #8fd6c8; --code-ann: #e6c76e; --code-fn: #7dd3fc;
+  --code-type: #ffd479; --code-prop: #f2a6dc; --code-tag: #ff9f80; --code-attr: #ffd479; --code-flag: #7dd3fc; --code-var: #f2a6dc; --code-err: #ff8a8a;
+}
+
+/* ── paper: the same type on warm paper (the code frame stays dark) ───────────────────────────────────────────────── */
+:root[data-variant='paper'] {
+  --bg: #f5f1e8;
+  --surface: #ebe5d6;
+  --ink: #14110d;
+  --ink-2: #4a443b;
+  --ink-3: #574f44;
+  --hair: #d8d0bd;
+  --hair-strong: #8f8670;
+  --accent: #b5301a;
+  --accent-strong: #8f2412;
+
+  --ok: #1f6b3a;
+  --warning: #7a5200;
+  --fault: #a8281a;
+}
+
+/* ── coral: a scene's whole ground. The same in both variants; declared after them so it wins ────────────────────── */
+:root[data-tone='coral'] {
+  --bg: #ff6d52;
+  --surface: #f2563a;
+  --ink: #0a0a0a;
+  --ink-2: #0a0a0a;
+  --ink-3: #1a0f0c;
+  --hair: rgba(10, 10, 10, 0.3);
+  --hair-strong: rgba(10, 10, 10, 0.6);
+  --accent: #0a0a0a;
+  --accent-strong: #0a0a0a;
+  /* status is text on this ground: only near-black reads on coral, so the three differ by hue within a dark range */
+  --ok: #042819;
+  --warning: #2e1f00;
+  --fault: #460f0c;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-sans); font-weight: 500; letter-spacing: -0.04em; line-height: 0.92; white-space: nowrap; }
+.t-editorial { font-family: var(--font-serif); font-weight: 300; letter-spacing: -0.02em; line-height: 1.1; }
+.t-numeral { font-family: var(--font-serif); font-weight: 300; letter-spacing: -0.05em; line-height: 0.8; font-variant-numeric: lining-nums tabular-nums; }
+.t-meta { font-family: var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-mono); font-size: 26px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+
+/* the one word that matters: Fraunces italic light, in the accent (inside a statement, or as .mark anywhere) */
+.t-statement em, .t-editorial em, .mark { font-family: var(--font-serif); font-style: italic; font-weight: 300; letter-spacing: -0.02em; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a panel is a hairline card under a 2 px accent rule, like a pull-out box in a magazine */
+.panel { border-top: 2px solid var(--accent); padding: 30px 34px; }
+.chip.on { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+.rule.accent { background: var(--accent); }
+
+/* the giant faded glyph of a cover (decoration: render it inside <StagePicture>, which hides it from assistive technology) */
+.glyph { font-family: var(--font-serif); font-weight: 300; line-height: 0.8; letter-spacing: -0.06em; color: var(--accent); opacity: 0.16; user-select: none; pointer-events: none; }

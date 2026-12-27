@@ -29,6 +29,14 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   Added: **swiss** (the International Typographic Style: white, one red, Inter 800, hard rules instead of cards; day and night
   variants, red/black/grey tones; no font package). The android green and the a11y per-person colours are documented there as
   palette presets, not themes. Decision: `docs/adr/0003-themes-are-modules-chosen-at-build-time.md`.
+- **Five themes harvested from the talks** (each with its own README, preview and `theme:check` at 0 failures): **editorial** (a
+  long-read magazine: Space Grotesk and Fraunces, night and paper variants, a coral tone), **house** (the developer-docs look of
+  the landing site: day and night, a signal-green highlighter, a green tone with inverse video), **western** (a wanted poster on
+  sand paper, Rye titles, a double frame, a dark intertitle tone; no variants), **inspector** (a browser inspector's panes: dot grid,
+  rounded panels, a selection box for emphasis; day and night, a blue tone; no font package) and **starfield** (a space-black stage
+  with sparse stars, a yellow highlighter and a paper tone for logos; no font package). New font packages:
+  `@fontsource-variable/space-grotesk`, `@fontsource-variable/fraunces` and `@fontsource/rye` (all SIL OFL 1.1); they are removed
+  from a talk by `init --theme` unless it uses their theme.
 - **`npm run init -- --theme <name>`** takes any theme of the collection (`neutral` and `light` work as before; an unknown name
   stops before anything is deleted and lists the valid ones). It wires the theme module into `deck/index.tsx` (the imports,
   `fonts`, `variants`, `VariantToggle`, `ToneTheme` and a `deck/tones.ts`), sets the page's colour scheme from the theme's room and
