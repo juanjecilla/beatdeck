@@ -2,6 +2,30 @@
 
 Talk projects update with `npm run upgrade` (see README → Updating a talk).
 
+## Unreleased
+- **Themes** (`themes/`): a theme is a deck's art direction: one CSS file, its fonts and a `theme.json`, imported as a module
+  (`import { fonts, variants } from '../themes/poster'`). The first one is **poster**: a full-bleed colour per scene (a *tone*),
+  Fraunces serif, cream sheets with a hard shadow for code, terminal and screenshots, a giant outlined scene number, and a night
+  *variant* (key T). Demo deck: `examples/poster/` (`npm run dev -- --mode poster`).
+- **Theme kit** (`themes/kit/`), shared by every theme: the furniture classes `.panel .chip .rule .mark`, a code frame that
+  re-scopes the tokens so `CodeBlock` reads on a light or a dark theme, and the accessibility parts `VariantToggle` (key T,
+  remembered per browser), `ToneTheme`, `StagePicture`, `LiveRegion` and `SrNav` (Space on a focused Previous/Next now presses
+  that button instead of advancing the stage; test: `tests/browser/sr-nav.test.mjs`).
+- **`npm run theme:check -- <name|all>`** (`scripts/theme-check.mjs`, replaced by `npm run upgrade`): lints a theme's contract
+  (every base and `--code-*` token, the five type roles, the variants it declares, `index.ts`, README) and checks WCAG AA contrast
+  (4.5:1) of every text token (ink, accent, and the status colours ok/warning/fault) for every variant × tone, `CodeBlock`
+  colours on `--code-bg` and the operator-UI accent. It reads the CSS of the theme, and of the `neutral.css` and `kit/kit.css` it
+  imports, the way a browser's tokenizer does (strings, `url()`, comments, brackets and line breaks included) and reports what a
+  browser would recover from by dropping or cutting something (a string, comment, `url(` or bracket that never closes, a rule inside
+  a rule, a stray `;` or `}`, a `!` in a token that is not `!important`) instead of guessing: a stylesheet with such a problem is not
+  audited. It reads hex and `rgb()` colours as a browser does (the comma syntax or the space syntax, never a mix; channels round to
+  whole numbers), `var()` fallbacks and `:root[data-x=y]` conditions (attribute and `:root` names ignore case, in theme.json's `attr` as in the CSS, as in a browser; values do not; whitespace is space, tab, line feed, carriage return and form feed only, so a no-break space or any other space CSS does not know is an error outside a string or comment, never read as a space), and reports what it cannot place (`:root.dark`, `:is(:root)` and other selectors that merely contain `:root`, a repeated attribute, a `:root` rule inside `@media`, a colour a browser rejects) instead of guessing. A `:root` rule is read only from a list of plain `:root` rules, because a browser drops a whole rule when one selector of its list is invalid (`:root[data-variant=night], 1q`): a list that mixes `:root` with anything else, and an attribute name or unquoted value that is not an identifier (`[data-variant=02]`: quote it), are reported, not read. A token declared `!important` is read as the browser reads it: it beats every normal declaration of that token. `--code-bg` must be opaque (a `CodeBlock` can sit on the stage, a panel or a sheet); a translucent `--surface` is read as it sits on `bg`. Tests:
+  `tests/unit/theme-check.test.mjs`. From 0.9.x run `npm run upgrade` twice to get the script: the first run still executes the
+  old `upgrade.mjs`, which does not know `scripts/theme-check.mjs`; the second copies it.
+- Vocabulary: **Theme** (art direction), **Variant** (a look switched live inside a theme: day/night) and **Tone** (the ground
+  colour of one scene). The poster's old "edition" (`data-theme='dark'`, key `beatdeck-edition`) is now `data-variant='night'`
+  and `beatdeck:data-variant`.
+
 ## 0.9.1
 - Fix: the offline check no longer fails a build whose code snippets show an Android XML namespace
   (`http://schemas.android.com/apk/…`, as in a manifest or an `xmlns:app` attribute). It is text on a slide, never fetched.

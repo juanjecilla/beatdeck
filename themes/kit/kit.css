@@ -1,0 +1,75 @@
+/*
+ * beatdeck · theme kit.
+ *
+ * What every theme of the collection builds on. A theme's index.ts imports it between neutral.css and the theme:
+ *
+ *     neutral.css  →  kit.css  →  <theme>.css
+ *
+ * It holds the parts a theme should not have to write again, and must not forget:
+ *   · shape tokens (--radius, --border, --shadow …) and the shared furniture classes .panel .chip .rule .mark,
+ *     written with tokens only: a theme restyles them by changing tokens, and overrides a class only when its look needs to;
+ *   · the CodeBlock re-scope: a code frame keeps its own ground (--code-bg), so inside it the ink, hairline and accent
+ *     tokens follow the code palette. A light theme (dark ink) or a coloured tone no longer needs per-class overrides;
+ *   · the screen-reader navigation (.sr-nav, see index.tsx → <SrNav />).
+ */
+
+:root {
+  /* shape: the theme sets these, the furniture and the code frame read them */
+  --radius: 12px;          /* panels, sheets, code frames */
+  --radius-pill: 999px;    /* chips */
+  --border: 1px;           /* outline of panels and chips (a code frame stays at 1px, see below) */
+  --rule-weight: 4px;      /* .rule */
+  --shadow: none;          /* behind panels and code frames (a hard offset shadow gives the print look) */
+  --frame: var(--hair-strong); /* colour of those outlines; a theme that wants strong outlines sets it to var(--ink) */
+}
+
+/* ── furniture ───────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/* A card for grouped content: a surface, an outline, a radius. */
+.panel {
+  background: var(--surface); color: var(--ink);
+  border: var(--border) solid var(--frame); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 28px 32px;
+}
+
+/* A short label: a tag, a status, a keyword. `.chip.on` is the highlighted one. */
+.chip {
+  display: inline-flex; align-items: center; gap: 10px; padding: 6px 20px;
+  font-family: var(--font-mono); font-size: 22px; line-height: 1.25; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  color: var(--ink-2); border: var(--border) solid var(--frame); border-radius: var(--radius-pill);
+}
+.chip.on { color: var(--accent); border-color: var(--accent); }
+
+/* A rule: the short bar under a title (220px), or `.rule.full` across a column. */
+.rule { display: block; width: 220px; height: var(--rule-weight); margin: 0; border: 0; background: var(--ink); }
+.rule.full { width: 100%; }
+.rule.accent { background: var(--accent); }
+
+/* Emphasis inside a sentence: the accent colour. A theme adds its own treatment (a highlighter, an underline, inverse video). */
+.mark { color: var(--accent); }
+
+/* ── CodeBlock ───────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/* The frame has its own ground. Inside it, --ink-3 (the file name, dim lines), --hair* (the bar, the dots) and --accent
+   (the prompt, a highlight) would be read from the theme's ground, which can be the other side of the contrast. */
+.bd-code {
+  --ink: var(--code-plain);
+  --ink-2: var(--code-plain);
+  --ink-3: var(--code-com);
+  --hair: color-mix(in srgb, var(--code-plain) 16%, transparent);
+  --hair-strong: color-mix(in srgb, var(--code-plain) 26%, transparent);
+  --accent: var(--code-fn);
+  /* the outline stays 1px: CodeBlock's `fit` sizes the frame for a 1px border (CODE_BORDER). A heavier stroke goes in
+     box-shadow (`0 0 0 3px var(--frame)`), which does not take part in the layout. */
+  border: 1px solid var(--frame); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+
+/* ── screen-reader navigation ────────────────────────────────────────────────────────────────────────────────────── */
+
+/* index.tsx → <SrNav />: invisible until it has keyboard focus, then two buttons appear bottom-left. */
+.sr-nav { position: absolute; left: 0; bottom: 0; z-index: 50; display: flex; gap: 12px; padding: 12px; pointer-events: none; }
+.sr-nav button { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.sr-nav button:focus-visible {
+  position: static; width: auto; height: auto; margin: 0; padding: 14px 26px; overflow: visible; clip: auto; pointer-events: auto;
+  font: 700 28px var(--font-sans); color: var(--bg); background: var(--ink); border-radius: 6px; outline: 4px solid var(--accent); outline-offset: 3px;
+}
