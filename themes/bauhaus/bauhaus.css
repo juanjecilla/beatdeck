@@ -1,0 +1,134 @@
+/*
+ * beatdeck · Bauhaus theme.
+ *
+ * Geometric and primary: a warm cream ground, near-black ink, Jost (a geometric sans), the three primaries (red, yellow,
+ * blue), square panels with a coloured top bar, circle chips and a three-colour strip along the foot of the stage.
+ * Variants: day, and night (ink-black ground, yellow accent). Tones: red and blue, the whole stage in a primary.
+ *
+ * Fonts: Jost (SIL OFL), JetBrains Mono (already in beatdeck). npm: @fontsource-variable/jost.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- bauhaus` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource-variable/jost';
+
+:root {
+  --font-sans: 'Jost Variable', 'Futura', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): square panels, circle chips, a firm outline, no shadow */
+  --radius: 0px;
+  --radius-pill: 999px;
+  --border: 3px;
+  --rule-weight: 12px;
+  --frame: var(--ink);
+  --shadow: none;
+
+  --bg: #efe8d8;
+  --surface: #fbf7ec;
+  --ink: #141414;
+  --ink-2: #3a3a38;
+  --ink-3: #585650;
+  --hair: rgba(20, 20, 20, 0.18);
+  --hair-strong: #141414;
+  --accent: #bf2519;
+  --accent-strong: #961a10;
+  --blue: #1f4fa3;      /* the eyebrow */
+  --hl: #f2b705;        /* the highlighter: a yellow fill that carries --hl-ink */
+  --hl-ink: #141414;
+  --c-red: #d9291c;     /* the three primaries: the strip along the foot of the stage (decoration) */
+  --c-yellow: #f2b705;
+  --c-blue: #1f4fa3;
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+  --op-accent: #f2b705;
+  --op-accent-strong: #bf2519;
+
+  /* code (CodeBlock): a near-black frame, a yellow keyword */
+  --code-bg: #14161b; --code-plain: #f2ecdd; --code-kw: #ffc83d; --code-str: #7fd8a6; --code-num: #ff8a6b;
+  --code-com: #8a90a0; --code-doc: #a0a6b6; --code-dtag: #7fd8a6; --code-ann: #ffa65c; --code-fn: #8fb4ff;
+  --code-type: #d0a8ff; --code-prop: #ff9fc0; --code-tag: #ff8a6b; --code-attr: #ffd166; --code-flag: #8fb4ff; --code-var: #ff9fc0; --code-err: #ff7b7b;
+}
+
+/* ── night: an ink-black ground, a yellow accent ──────────────────────────────────────────────────────────────────── */
+:root[data-variant='night'] {
+  --bg: #101216;
+  --surface: #1b1e25;
+  --ink: #f2ecdd;
+  --ink-2: #cfc9bb;
+  --ink-3: #a29d90;
+  --hair: rgba(242, 236, 221, 0.2);
+  --hair-strong: #f2ecdd;
+  --accent: #f2b705;
+  --accent-strong: #ffc83d;
+  --blue: #7fa8ff;
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff6b6b;
+}
+
+/* ── red and blue: the whole stage in a primary ──────────────────────────────────────────────────────────────────── */
+:root[data-tone='red'] {
+  --bg: #bf2519;
+  --surface: #9b1c12;
+  --ink: #fff8ea;
+  --ink-2: #fff0e0;
+  --ink-3: #ffe2cc;
+  --hair: rgba(255, 248, 234, 0.3);
+  --hair-strong: #fff8ea;
+  --accent: #fff8ea;
+  --accent-strong: #fff8ea;
+  --blue: #fff8ea;
+
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
+}
+:root[data-tone='blue'] {
+  --bg: #1f4fa3;
+  --surface: #173c7e;
+  --ink: #fffaf0;
+  --ink-2: #e8efff;
+  --ink-3: #d5e1ff;
+  --hair: rgba(255, 250, 240, 0.3);
+  --hair-strong: #fffaf0;
+  --accent: #ffd54a;
+  --accent-strong: #ffc414;
+  --blue: #ffd54a;
+
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
+}
+
+/* ── the stage: the three primaries as a strip along the foot ─────────────────────────────────────────────────────── */
+.stage {
+  background-image: linear-gradient(90deg, var(--c-red) 0 33.34%, var(--c-yellow) 33.34% 66.67%, var(--c-blue) 66.67% 100%);
+  background-size: 100% 14px;
+  background-position: bottom;
+  background-repeat: no-repeat;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-sans); font-weight: 800; letter-spacing: -0.035em; line-height: 0.95; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 500; letter-spacing: -0.02em; line-height: 1.12; }
+.t-numeral { font-family: var(--font-sans); font-weight: 800; letter-spacing: -0.04em; line-height: 0.85; font-variant-numeric: tabular-nums; }
+.t-meta { font-family: var(--font-sans); font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-size: 28px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--blue); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a panel is a square with a coloured top bar; a chip is a circle-ended pill, inverted when it is the one on */
+.panel { border-top: 16px solid var(--accent); }
+.chip { font-family: var(--font-sans); font-weight: 600; color: var(--ink); }
+.chip.on { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+.rule.accent { background: var(--accent); }
+
+/* emphasis: a block of yellow behind near-black ink, on every ground */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.16em; margin: 0 -0.04em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); the heavier outline goes in box-shadow */
+.bd-code { box-shadow: 0 0 0 3px var(--frame); }

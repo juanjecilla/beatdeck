@@ -1,0 +1,33 @@
+{
+  "name": "gazette",
+  "title": "Gazette",
+  "summary": "A newspaper front page: newsprint, Playfair Display headlines, a text serif, double rules, one oxblood red.",
+  "packages": [
+    "@fontsource-variable/playfair-display",
+    "@fontsource-variable/source-serif-4"
+  ],
+  "fonts": [
+    "800 100px \"Playfair Display Variable\"",
+    "500 100px \"Playfair Display Variable\"",
+    "400 32px \"Source Serif 4 Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["day", "night"],
+      "default": "day"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "red",
+    "07": "red"
+  },
+  "contrast": {
+    "pairs": [
+      ["accent", "surface"]
+    ]
+  }
+}

@@ -1,0 +1,141 @@
+/*
+ * beatdeck · Riso theme.
+ *
+ * A risograph print: warm paper, two spot inks (a fluorescent pink and a deep blue) on a blue-black, a headline that is
+ * printed slightly out of register (a pink copy offset behind the blue), panels with a pink block behind them, and a
+ * halftone of pink dots along the right edge. Variants: day (paper), and night (dark card stock, the inks turn bright).
+ * Tones: pink and blue, the whole stage in a spot ink.
+ *
+ * Pink on paper is 2.7:1, so pink is never text on the day ground: it is a fill (.mark, .chip.on) and the offset shadow.
+ *
+ * Fonts: Bricolage Grotesque (SIL OFL), JetBrains Mono (already in beatdeck). npm: @fontsource-variable/bricolage-grotesque.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- riso` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource-variable/bricolage-grotesque';
+
+:root {
+  --font-sans: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): a firm outline, a pink block behind the panel (the misregistered ink) */
+  --radius: 6px;
+  --radius-pill: 999px;
+  --border: 2px;
+  --rule-weight: 8px;
+  --frame: var(--ink);
+  --shadow: 7px 7px 0 var(--shade);
+
+  --bg: #f3efe6;
+  --surface: #fbf9f3;
+  --ink: #1b1a2e;
+  --ink-2: #43425a;
+  --ink-3: #5c5b73;
+  --hair: rgba(27, 26, 46, 0.16);
+  --hair-strong: rgba(27, 26, 46, 0.4);
+  --accent: #0064a6;
+  --accent-strong: #004d82;
+  --pink: #ff48b0;      /* the fill ink: .mark, .chip.on; never text on paper */
+  --hl: #ff48b0;
+  --hl-ink: #1b1a2e;
+  --shade: #ff48b0;     /* the second ink printed out of register (decoration) */
+  --dot: rgba(255, 72, 176, 0.45);   /* the halftone along the right edge (decoration) */
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+  --op-accent: #ff6fc3;
+  --op-accent-strong: #0064a6;
+
+  /* code (CodeBlock): the blue-black of the ink, pink keywords */
+  --code-bg: #1b1a2e; --code-plain: #f4efe4; --code-kw: #ff7bc6; --code-str: #7fe0d0; --code-num: #ffb86b;
+  --code-com: #8f8eb0; --code-doc: #a9a8c8; --code-dtag: #7fe0d0; --code-ann: #ffb86b; --code-fn: #8fc4ff;
+  --code-type: #d6b0ff; --code-prop: #ffa3d6; --code-tag: #ff9f80; --code-attr: #ffd98a; --code-flag: #8fc4ff; --code-var: #ffa3d6; --code-err: #ff8a8a;
+}
+
+/* ── night: dark card stock, the inks turn bright. The headline is pink with a blue copy behind it ──────────────────── */
+:root[data-variant='night'] {
+  --bg: #15142a;
+  --surface: #1f1e3a;
+  --ink: #f4efe4;
+  --ink-2: #cdc8ba;
+  --ink-3: #a29fb4;
+  --hair: rgba(244, 239, 228, 0.18);
+  --hair-strong: rgba(244, 239, 228, 0.45);
+  --accent: #ff7bc6;
+  --accent-strong: #ff9ad2;
+  --shade: #2d7fe0;
+  --dot: rgba(45, 127, 224, 0.5);
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff6b6b;
+}
+
+/* ── pink and blue: the whole stage in a spot ink ─────────────────────────────────────────────────────────────────── */
+:root[data-tone='pink'] {
+  --bg: #ff48b0;
+  --surface: #ffd6ec;
+  --ink: #1b1a2e;
+  --ink-2: #1b1a2e;
+  --ink-3: #2a2944;
+  --hair: rgba(27, 26, 46, 0.3);
+  --hair-strong: rgba(27, 26, 46, 0.6);
+  --accent: #1b1a2e;
+  --accent-strong: #1b1a2e;
+  --hl: #1b1a2e;
+  --hl-ink: #ff48b0;
+  --shade: #0064a6;
+  --dot: transparent;
+
+  --ok: #042819;
+  --warning: #2e1f00;
+  --fault: #460f0c;
+}
+:root[data-tone='blue'] {
+  --bg: #0064a6;
+  --surface: #00507f;
+  --ink: #fff9ee;
+  --ink-2: #e6f1fb;
+  --ink-3: #cfe3f5;
+  --hair: rgba(255, 249, 238, 0.3);
+  --hair-strong: rgba(255, 249, 238, 0.6);
+  --accent: #ffe0f0;
+  --accent-strong: #ffd0e8;
+  --shade: #ff48b0;
+  --dot: transparent;
+
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
+}
+
+/* ── the stage: a halftone of dots that fades in along the right edge (a paper-coloured layer hides the left half) ───── */
+.stage {
+  background-image:
+    linear-gradient(90deg, var(--bg) 0, var(--bg) 52%, transparent 100%),
+    radial-gradient(circle at center, var(--dot) 0 2.4px, transparent 2.8px);
+  background-size: 100% 100%, 18px 18px;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* the headline: the accent ink with a second ink printed 5px out of register behind it */
+.t-statement { font-family: var(--font-sans); font-weight: 800; letter-spacing: -0.04em; line-height: 0.95; white-space: nowrap; color: var(--accent); text-shadow: 5px 5px 0 var(--shade); }
+.t-editorial { font-family: var(--font-sans); font-weight: 500; letter-spacing: -0.025em; line-height: 1.12; }
+.t-numeral { font-family: var(--font-sans); font-weight: 800; letter-spacing: -0.05em; line-height: 0.85; font-variant-numeric: tabular-nums; color: var(--accent); text-shadow: 7px 7px 0 var(--shade); }
+.t-meta { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-mono); font-size: 24px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.chip { font-weight: 600; color: var(--ink); }
+.chip.on { color: var(--hl-ink); background: var(--hl); border-color: var(--frame); }
+.rule { background: var(--accent); }
+.rule.accent { background: var(--hl); }
+
+/* emphasis: a pink block behind blue-black ink */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.16em; margin: 0 -0.04em; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); the ring and the offset ink go in box-shadow */
+.bd-code { box-shadow: 0 0 0 2px var(--frame), 9px 9px 0 0 var(--shade); }

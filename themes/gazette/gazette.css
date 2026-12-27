@@ -1,0 +1,115 @@
+/*
+ * beatdeck · Gazette theme.
+ *
+ * A newspaper front page: newsprint, black ink, Playfair Display for headlines, Source Serif for the sentences, double
+ * rules, square panels with a double top rule and a masthead rule under the chrome. One oxblood red. Variants: day
+ * (newsprint) and night (the late edition: dark newsprint with an amber accent). One tone: red, a breaking-news banner.
+ *
+ * Fonts: Playfair Display, Source Serif 4 (SIL OFL), JetBrains Mono (already in beatdeck). npm:
+ * @fontsource-variable/playfair-display, @fontsource-variable/source-serif-4.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- gazette` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource-variable/playfair-display';
+@import '@fontsource-variable/source-serif-4';
+
+:root {
+  --font-sans: 'Source Serif 4 Variable', Georgia, 'Times New Roman', serif;   /* the sentences: a text serif */
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-display: 'Playfair Display Variable', Georgia, serif;                 /* the headlines */
+
+  /* shape (themes/kit/kit.css): square, hairline outlines, double rules, no shadow */
+  --radius: 0px;
+  --radius-pill: 0px;
+  --border: 1px;
+  --rule-weight: 4px;
+  --frame: var(--ink);
+  --shadow: none;
+
+  --bg: #efe9dc;
+  --surface: #f8f4ea;
+  --ink: #16130f;
+  --ink-2: #3e3a33;
+  --ink-3: #5a554c;
+  --hair: rgba(22, 19, 15, 0.2);
+  --hair-strong: #16130f;
+  --accent: #8c1c13;
+  --accent-strong: #6e150e;
+
+  --ok: #1f5c34;
+  --warning: #7a5200;
+  --fault: #9c1c12;
+  --op-accent: #e5b95c;
+  --op-accent-strong: #8c1c13;
+
+  /* code (CodeBlock): warm dark, a gold keyword */
+  --code-bg: #1c1914; --code-plain: #f0e9d8; --code-kw: #e5b95c; --code-str: #9fd0a8; --code-num: #e8a070;
+  --code-com: #8f8878; --code-doc: #a8a190; --code-dtag: #9fd0a8; --code-ann: #e8a070; --code-fn: #9ec1e8;
+  --code-type: #c9b0e8; --code-prop: #e8a0b8; --code-tag: #e8a070; --code-attr: #e5c97a; --code-flag: #9ec1e8; --code-var: #e8a0b8; --code-err: #f08a7a;
+}
+
+/* ── night: the late edition. Dark newsprint, an amber accent ─────────────────────────────────────────────────────── */
+:root[data-variant='night'] {
+  --bg: #14120f;
+  --surface: #1e1b16;
+  --ink: #f0e9d8;
+  --ink-2: #cbc4b3;
+  --ink-3: #a39d8e;
+  --hair: rgba(240, 233, 216, 0.2);
+  --hair-strong: #f0e9d8;
+  --accent: #e5b95c;
+  --accent-strong: #f0c874;
+
+  --ok: #7fd1a0;
+  --warning: #ffc861;
+  --fault: #ff8f84;
+}
+
+/* ── red: a breaking-news banner. The whole stage in the paper's red ──────────────────────────────────────────────── */
+:root[data-tone='red'] {
+  --bg: #8c1c13;
+  --surface: #6e150e;
+  --ink: #fff5e6;
+  --ink-2: #ffe9d2;
+  --ink-3: #ffd9bd;
+  --hair: rgba(255, 245, 230, 0.3);
+  --hair-strong: #fff5e6;
+  --accent: #ffe3a3;
+  --accent-strong: #ffd57a;
+
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
+}
+
+/* ── the stage: a masthead rule under the chrome (a thick line over a thin one) ──────────────────────────────────── */
+.stage {
+  background-image: linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--ink), var(--ink));
+  background-size: calc(100% - 120px) 3px, calc(100% - 120px) 1px;
+  background-position: 60px 80px, 60px 88px;
+  background-repeat: no-repeat;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; white-space: nowrap; }
+.t-editorial { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.005em; line-height: 1.2; }
+.t-numeral { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.02em; line-height: 0.9; font-variant-numeric: lining-nums tabular-nums; }
+.t-meta { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-size: 26px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a panel is a column box with a double rule on top */
+.panel { border-top: 6px double var(--frame); }
+.chip { font-family: var(--font-sans); font-weight: 600; color: var(--ink); }
+.chip.on { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+/* a double rule: a thick line over a thin one */
+.rule { box-sizing: border-box; height: 8px; background: transparent; border-top: 4px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.rule.accent { border-top-color: var(--accent); border-bottom-color: var(--accent); }
+
+/* emphasis: italic in the accent, with a rule under it */
+.mark { color: var(--accent); font-style: italic; border-bottom: 3px solid var(--accent); }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); a second, outer line is drawn in box-shadow */
+.bd-code { box-shadow: 0 0 0 4px var(--bg), 0 0 0 5px var(--frame); }

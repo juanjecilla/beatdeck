@@ -1,0 +1,32 @@
+{
+  "name": "riso",
+  "title": "Riso",
+  "summary": "A risograph print: warm paper, a fluorescent pink and a deep blue, a headline printed out of register, a halftone edge.",
+  "packages": [
+    "@fontsource-variable/bricolage-grotesque"
+  ],
+  "fonts": [
+    "800 100px \"Bricolage Grotesque Variable\"",
+    "500 100px \"Bricolage Grotesque Variable\"",
+    "400 32px \"Bricolage Grotesque Variable\"",
+    "600 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["day", "night"],
+      "default": "day"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "pink",
+    "07": "blue"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"]
+    ]
+  }
+}
