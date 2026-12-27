@@ -12,10 +12,10 @@ content audit → beat map → scenes → verification); to hand it out as PDF o
 | `deck/` | **the talk**: `deck.config.ts`, `scenes.ts` (beat map), `index.tsx` (layers), `scenes/`, optional `timeline.ts` | yes |
 | `reference/` | the source material (script, slides, images) — read-only once collected | add only |
 | `docs/` | `CONTENT-AUDIT.md` (source → beats), `RUNBOOK.md` (the day of the talk) | yes |
-| `themes/` | `neutral.css` (default), `light.css` — to brand, copy one to a new file and import that | copy |
+| `themes/` | `neutral.css` (default), `light.css`, `kit/` (shared by every theme), and one folder per theme (`themes/README.md`). To brand, copy `neutral.css` to a new file and import that; check a theme with `npm run theme:check -- <name>` | copy |
 | `src/beatdeck/` | the engine — replaced by `npm run upgrade` | no |
 | `skills/building-a-beatdeck/`, `skills/exporting-a-beatdeck/` | the skills and their references — replaced by `npm run upgrade` | no |
-| `scripts/` | `verify`, `shot`, `export`, `upgrade`, `check-offline` — replaced by `npm run upgrade` | no |
+| `scripts/` | `verify`, `shot`, `export`, `upgrade`, `check-offline`, `theme-check` — replaced by `npm run upgrade` | no |
 
 Decks import everything from `'beatdeck'`.
 

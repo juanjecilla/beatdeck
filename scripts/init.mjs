@@ -2,17 +2,19 @@
 // Turns a fresh copy of the beatdeck repo into a clean talk project. Run once, right after degit:
 //
 //   npx degit juanjecilla/beatdeck my-talk && cd my-talk
-//   npm run init -- --title "My talk" --author "Ada Lovelace" --lang en --theme light [--demo]
+//   npm run init -- --title "My talk" --author "Ada Lovelace" --lang en --theme swiss [--demo]
 //
 // Removes what belongs to the beatdeck repo, not to a talk (the Kernel Panic showcase and its non-MIT assets,
 // the plugin marketplace files, beatdeck's README and screenshots, the example scripts), renames the package,
 // and writes title / author / lang / theme into the deck. deck/ becomes a blank two-scene starter (title,
-// questions); --demo keeps beatdeck's demo deck instead. Creates reference/ and docs/CONTENT-AUDIT.md +
+// questions); --demo keeps beatdeck's demo deck instead. --theme is neutral (default), light, or a theme of the collection
+// (themes/<name>/): the deck imports its module (fonts, variants), and the font packages of the other themes leave package.json. Creates reference/ and docs/CONTENT-AUDIT.md +
 // docs/RUNBOOK.md from the skill's templates. Deletes itself when done. All flags are optional.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { forTalk, writeManifest } from './upgrade.mjs';
+import { forTalk, themeDirs, writeManifest } from './upgrade.mjs';
+import { colorScheme, pruneDeps, pruneLock, tonesFile, wireTheme } from './theme-wire.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const p = (f) => resolve(root, f);
@@ -37,6 +39,13 @@ const author = arg('author', null);
 const lang = arg('lang', null);
 const theme = arg('theme', 'neutral');
 const demo = argv.includes('--demo');
+// the collection: themes/<name>/theme.json. An unknown theme stops here, before anything is deleted.
+const themes = Object.fromEntries(themeDirs(root).map((n) => [n, JSON.parse(readFileSync(p(`themes/${n}/theme.json`), 'utf8'))]));
+if (theme !== 'neutral' && theme !== 'light' && !Object.hasOwn(themes, theme)) { // own names only: `constructor` and `__proto__` are not themes
+  console.error(`init: unknown theme "${theme}". Choose one of: neutral, light, ${Object.keys(themes).join(', ')}.`);
+  process.exit(1);
+}
+const picked = Object.hasOwn(themes, theme) ? themes[theme] : null;
 const name = slug(arg('name', title ?? basename(root)));
 const esc = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 // fs.cpSync on directories fails with EIO on Windows paths with non-ASCII characters (Node 24): copy by hand
@@ -51,7 +60,7 @@ const edit = (f, fn) => { if (existsSync(p(f))) writeFileSync(p(f), fn(readFileS
 
 // 1 · what belongs to the beatdeck repo, not to a talk
 // (templates/ is read below, then removed at the end)
-for (const f of ['examples', '.claude-plugin', 'docs/media', 'README.md', 'CHANGELOG.md', '.coderabbit.yaml', '.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/upstream-sync.yml', 'scripts/changelog-section.mjs', 'tests', 'docs/REGRESSIONS.md']) rmSync(p(f), { recursive: true, force: true });
+for (const f of ['examples', '.claude-plugin', 'docs/media', 'README.md', 'CHANGELOG.md', '.coderabbit.yaml', '.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/upstream-sync.yml', 'scripts/changelog-section.mjs', 'tests', 'docs/REGRESSIONS.md', 'vite.gallery.config.ts', 'scripts/gallery.mjs']) rmSync(p(f), { recursive: true, force: true });
 
 // 1b · the deck: a blank two-scene starter (title, questions) unless --demo keeps beatdeck's demo
 if (!demo) {
@@ -84,9 +93,11 @@ pkg.description = title ?? 'A talk built with beatdeck';
 delete pkg.repository;
 delete pkg.license;
 if (author) pkg.author = author; else delete pkg.author;
-for (const k of Object.keys(pkg.scripts)) if (k.includes('kernel-panic') || k.endsWith(':i18n') || k === 'init' || k === 'test' || k.startsWith('test:')) delete pkg.scripts[k];
+for (const k of Object.keys(pkg.scripts)) if (k.includes('kernel-panic') || k.endsWith(':i18n') || k === 'init' || k === 'gallery' || k === 'test' || k.startsWith('test:')) delete pkg.scripts[k];
+const pruned = pruneDeps(pkg.dependencies, themes, picked ? theme : null); // the other themes' fonts: a talk installs only its own
 writeFileSync(p('package.json'), JSON.stringify(pkg, null, 2) + '\n');
 edit('package-lock.json', (s) => s.replace(/("name":\s*)"beatdeck"/g, `$1"${name}"`));
+edit('package-lock.json', (s) => JSON.stringify(pruneLock(JSON.parse(s), pruned), null, 2) + '\n'); // keeps `npm ci` happy
 
 // 3 · tsconfig / licence / agent guide: no references to the showcase
 edit('tsconfig.json', (s) => forTalk('tsconfig.json', s));
@@ -103,16 +114,24 @@ edit('deck/deck.config.ts', (s) => s
   .replace(/qrUrl: '[^']*'/, "qrUrl: 'TODO'")
   .replace(/qrLabel: '[^']*'/, "qrLabel: ''")
   .replace(/subtitle: '[^']*'/, "subtitle: ''"));
+let wired = false;
 edit('deck/index.tsx', (s) => {
   s = s.replace(/id: '[^']*'/, `id: '${name}'`);
   if (lang) s = s.replace(/lang: '[^']*'/, `lang: '${esc(lang)}'`);
   if (theme === 'light' && !s.includes('light.css')) s = s.replace("import '../themes/neutral.css';", "import '../themes/neutral.css';\nimport '../themes/light.css';");
+  if (picked) {
+    const w = wireTheme(s, { name: theme, variants: picked.variants, tones: picked.tones, darkVariant: picked.darkVariant });
+    if (w) { s = w; wired = true; }
+    else console.warn(`! init: deck/index.tsx does not have the shape init expects, so the ${theme} theme is not wired in. Do it by hand: themes/${theme}/README.md.`);
+  }
   return s;
 });
+if (wired && picked.tones && typeof picked.tones === 'object') writeFileSync(p('deck/tones.ts'), tonesFile({ name: theme, css: readFileSync(p(`themes/${theme}/${theme}.css`), 'utf8') }));
 edit('index.html', (s) => {
   if (title) s = s.replace(/<title>[^<]*<\/title>/, `<title>${title.replace(/</g, '&lt;')}</title>`);
   if (lang) s = s.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
   if (theme === 'light') s = s.replace('content="dark"', 'content="light"');
+  if (wired) s = s.replace('content="dark"', `content="${colorScheme(picked)}"`);
   return s;
 });
 
@@ -134,5 +153,6 @@ The talk lives in \`deck/\`. See \`AGENTS.md\`, \`skills/building-a-beatdeck/SKI
 
 rmSync(p('templates'), { recursive: true, force: true });
 rmSync(p('scripts/init.mjs'), { force: true });
+rmSync(p('scripts/theme-wire.mjs'), { force: true });
 writeManifest(root, beatdeckVersion, 'init'); // lets `npm run upgrade` tell your edits from beatdeck's files
-console.log(`✓ ${name}: clean talk project${title ? ` "${title}"` : ''}${theme === 'light' ? ', light theme' : ''}${demo ? ', with the demo deck' : ', blank deck'}. qrUrl is TODO in deck/deck.config.ts. Next: npm install && npm run dev`);
+console.log(`✓ ${name}: clean talk project${title ? ` "${title}"` : ''}${theme === 'light' ? ', light theme' : ''}${wired ? `, ${theme} theme` : ''}${demo ? ', with the demo deck' : ', blank deck'}. qrUrl is TODO in deck/deck.config.ts. Next: npm install && npm run dev`);

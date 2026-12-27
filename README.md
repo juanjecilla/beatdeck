@@ -14,7 +14,7 @@ with you.
 
 ```bash
 npx degit juanjecilla/beatdeck my-talk && cd my-talk
-npm run init -- --title "My talk" --author "Your Name" --lang en   # --theme light for bright rooms, --demo to keep the demo
+npm run init -- --title "My talk" --author "Your Name" --lang en   # --theme <name> (themes/README.md; light for bright rooms), --demo to keep the demo
 npm install
 npm run dev          # http://127.0.0.1:5173
 ```
@@ -157,8 +157,8 @@ to three servers"*.
 `npm run export` turns the built talk into a PDF with real, selectable text and a folder of PNGs
 (`artifacts/export/`): one page per beat, or `--handout` for one page per scene, `--notes` to print the beat notes
 under each page. Motion cannot go on paper, so the run also lists, per page, what a still page loses (auto beats,
-ambient motion, covered text) and `--strict` makes those warnings fail. A look the speaker switches live, such as a
-dark/light theme, is declared as a variant in `defineDeck`; `--variant=all` exports every one. See
+ambient motion, covered text) and `--strict` makes those warnings fail. A look the speaker switches live, such as
+day/night, is declared as a variant in `defineDeck`; `--variant=all` exports every one. See
 `skills/exporting-a-beatdeck/`.
 
 ## Themes
@@ -168,8 +168,10 @@ hairlines. `themes/light.css` is for bright rooms. To brand a deck, copy the the
 must be local (`@fontsource*` packages or `.woff2` files).
 
 A **theme** is a whole art direction: `themes/<name>/` holds its CSS, fonts and a README, and the parts every theme shares
-live in `themes/kit/`. `themes/poster/` is the first one (full-bleed colour per scene, serif, cream sheets; demo in
-`examples/poster/`). `npm run theme:check -- <name>` lints a theme and checks WCAG AA contrast in every variant and tone.
+live in `themes/kit/`. Pick one when you start a talk, `npm run init -- --theme swiss`: [`themes/README.md`](themes/README.md)
+has the collection, with a preview of each, how to use one and how to make one. `npm run theme:check -- <name>` lints a theme
+and checks WCAG AA contrast in every variant and tone; `npm run gallery -- <name>` builds the shared gallery deck with it and
+shoots the previews (decision: [ADR 0003](docs/adr/0003-themes-are-modules-chosen-at-build-time.md)).
 
 ## Several languages
 

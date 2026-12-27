@@ -19,6 +19,7 @@
     "verify": "node scripts/verify.mjs dist artifacts/verify",
     "shot": "node scripts/shot.mjs",
     "theme:check": "node scripts/theme-check.mjs",
+    "gallery": "node scripts/gallery.mjs",
     "upgrade": "node scripts/upgrade.mjs",
     "example:kernel-panic": "vite --mode kernel-panic",
     "build:kernel-panic": "node scripts/build.mjs --mode kernel-panic",

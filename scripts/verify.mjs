@@ -25,7 +25,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { auditFrame, builtLocales, contactSheet, coveredWarnings, edgeWarnings, imageDiff, launchBrowser, missingFromSource, name, nonLoopbackHost, settle as settleOn, sleep, startServer } from './lib.mjs';
+import { assertPortFree, auditFrame, builtLocales, contactSheet, coveredWarnings, edgeWarnings, imageDiff, launchBrowser, missingFromSource, name, nonLoopbackHost, settle as settleOn, sleep, startServer } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const pos = args.filter((a) => !a.startsWith('--'));
@@ -37,6 +37,9 @@ const MAX_WAIT = opt('max-wait', 8000);
 const MIN_WAIT = opt('min-wait', 500);
 const JOBS = Math.max(1, opt('jobs', 4));
 const STRICT = args.includes('--strict');
+// the preview port first: startServer refuses a busy one, and by then OUT (the previous run's evidence) would be deleted
+await assertPortFree().catch((e) => { console.error(`✕ verify: ${e.message}`); process.exit(1); });
+
 // a multi-locale build (<dist>/locales.json): verify each locale on its own, one after the other (one preview port)
 const locales = builtLocales(DIST);
 if (locales) {

@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, nonCssWhitespace, parseColor, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules } from '../../scripts/theme-check.mjs';
+import { BASE_TOKENS, CODE_TOKENS, ROLES, contractLint, contrastAudit, cascade, literalTextColors, literalTokenOverrides, missingFonts, nonCssWhitespace, parseColor, parseFontSpec, ratio, resolveVars, rootBlocks, rootConds, unsupportedRootRules, weightRange } from '../../scripts/theme-check.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
 const ABS = (hex) => parseColor(hex);
@@ -643,6 +643,36 @@ test('contractLint: a declared variant must change something; tones need rules',
   assert.ok(lint({ css: g.css.replace(NIGHT, '') }).errors.some((m) => m.includes("'night'")));
   assert.ok(lint({ manifest: { ...g.manifest, tones: true } }).errors.some((m) => m.includes('tones')));
 });
+test('contractLint: tones are a map of scene ids to tones that have a rule; no tone rule without a map', () => {
+  const g = good();
+  const sun = ":root[data-tone='sun'] { --accent: #8a2006; }";
+  const toned = { ...g.manifest, tones: { '02': 'sun' } };
+  assert.deepEqual(lint({ manifest: toned, css: g.css + sun }).errors, []);
+  assert.ok(lint({ manifest: toned, css: g.css }).errors.some((m) => m.includes("tones[\"02\"] is \"sun\"")), 'a tone the CSS does not define');
+  assert.ok(lint({ manifest: g.manifest, css: g.css + sun }).errors.some((m) => m.includes("defines :root[data-tone='…'] rules but theme.json has no \"tones\"")));
+  assert.deepEqual(lint({ manifest: { ...g.manifest, tones: false } }).errors, [], 'false = no tones');
+  assert.ok(lint({ manifest: { ...g.manifest, tones: ['sun'] }, css: g.css + sun }).errors.some((m) => m.includes('"tones" must be false, or a map')));
+});
+test('contractLint: one variant axis, named "look"', () => {
+  const g = good();
+  const two = { ...g.manifest.variants, size: { attr: 'data-size', values: ['s', 'l'], default: 's' } };
+  assert.ok(lint({ manifest: { ...g.manifest, variants: two }, css: g.css + ":root[data-size='l'] { --ink: #000; }" }).errors.some((m) => m.includes('at most one variant axis')));
+  const named = { phosphor: g.manifest.variants.look };
+  assert.ok(lint({ manifest: { ...g.manifest, variants: named } }).errors.some((m) => m.includes('named "look"')));
+});
+test('literalTextColors: a literal text colour outside :root is found; tokens, :root and /* decorative */ are not', () => {
+  const found = literalTextColors(`:root { color: #fff; } .a { color: var(--ink); } .b { color: #123456; } .c { color: rgba(0,0,0,.5); } .d { color: #fff; /* decorative */ } .e { background: #fff; border-color: red; } .f { color: white }`);
+  assert.deepEqual(found.map((f) => f.selector), ['.b', '.c', '.f']);
+  assert.ok(lint({ css: good().css + ' .t-x { color: #abcdef; }' }).errors.some((m) => m.includes('.t-x') && m.includes('#abcdef')));
+});
+test('contractLint: opting out of the surface check means listing the panel\'s status colours yourself', () => {
+  const g = good();
+  const noPairs = { ...g.manifest, contrast: { surface: false, pairs: [['panel-ink', 'panel']] } };
+  const e = lint({ manifest: noPairs }).errors;
+  for (const st of ['ok', 'warning', 'fault']) assert.ok(e.some((m) => m.includes(`panel's ${st} colour`)), st);
+  const all = { ...g.manifest, contrast: { surface: false, pairs: [['panel-ok', 'bg'], ['sheet-warning', 'bg'], ['fault', 'bg']] } };
+  assert.deepEqual(lint({ manifest: all }).errors.filter((m) => m.includes('contrast.surface')), []);
+});
 test('contractLint: manifest shape, name = folder, room, darkVariant', () => {
   const g = good();
   assert.ok(lint({ manifest: { ...g.manifest, name: 'other' } }).errors.some((m) => m.includes('"name"')));
@@ -656,6 +686,7 @@ test('contractLint: index.ts import order and exports', () => {
 });
 test('contractLint: README with links needs a check date; font packages must be dependencies', () => {
   assert.ok(lint({ readme: '# demo\nhttps://example.org' }).errors.some((m) => m.includes('checked')));
+  assert.deepEqual(lint({ readme: '# demo\nhttps://example.org\nChecked 2026-12-26.' }).errors, [], 'the date may open a sentence');
   assert.ok(lint({ manifest: { ...good().manifest, packages: ['@fontsource/nope'] }, repoDeps: { inter: '1' } }).errors.some((m) => m.includes('@fontsource/nope')));
 });
 
@@ -775,4 +806,119 @@ test('cli: `all --json` still reports every theme when one theme.json is malform
     assert.ok(broken.errors.some((e) => e.includes('variant "look"')));
     assert.ok(broken.warnings.some((w) => w.includes('contrast not checked')));
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+
+// ── R45: what a theme's index.ts, theme.json and CSS must say for the gallery and `init` to work ───────────────────────────
+test('literalTextColors: outside :root every text colour must be a var(); only inherit, currentColor and unset are exempt', () => {
+  const found = literalTextColors(`.a { color: red; } .b { color: transparent; } .c { color: hsl(0 0% 0%); } .d { color: CanvasText; } .e { color: color-mix(in srgb, red, blue); } .f { color: var(--ink) !important; } .g { color: inherit; } .h { color: currentColor; } .i { color: red; /* decorative */ } .j { color: red !important; } .k { color: unset; }`);
+  assert.deepEqual(found.map((f) => f.selector), ['.a', '.b', '.c', '.d', '.e', '.j']);
+});
+test('literalTextColors: a commented-out declaration is not a declaration; a brace inside a comment breaks nothing', () => {
+  assert.deepEqual(literalTextColors('.label { /* color: #fff; */ color: var(--ink); }'), []);
+  assert.deepEqual(literalTextColors('/* .x { y } */ .label { color: #fff; }').map((f) => f.selector), ['.label']);
+  assert.deepEqual(literalTextColors('.label { color: #fff /* decorative */; }'), [], '/* decorative */ before the semicolon opts out too');
+  assert.deepEqual(literalTextColors('.label { color: #fff; /* a note */ }').map((f) => f.selector), ['.label']);
+});
+
+test('literalTextColors: the property name and :root ignore case, like in a browser', () => {
+  assert.deepEqual(literalTextColors('.a { COLOR: #ffffff; } .b { Color : red }').map((f) => f.value), ['#ffffff', 'red']);
+  assert.deepEqual(literalTextColors('.a { COLOR: VAR(--ink); } .b { Color: Inherit }'), []); // keywords and function names ignore case too
+  assert.deepEqual(literalTextColors(':ROOT { color: #fff } :Root[data-variant=night] { COLOR: #000 }'), []); // :root rules are not judged here
+  assert.deepEqual(literalTextColors('.a:ROOT { color: #fff }').map((f) => f.selector), ['.a:ROOT']); // only a selector that IS :root is exempt
+  assert.deepEqual(literalTextColors('.a { --COLOR: #fff; background-COLOR: #fff }'), []); // a longer name is not `color`
+});
+
+test('literalTokenOverrides: a colour the audit reads must not be set to a literal under a selector the cascade does not read', () => {
+  const found = (c) => literalTokenOverrides(c).map((f) => `${f.selector} { --${f.token}: ${f.value} }`);
+  // each of these changes a colour the cascade never sees, so the audit would pass what the browser draws
+  assert.deepEqual(found('html[data-variant=night] { --ink: #ffffff }'), ['html[data-variant=night] { --ink: #ffffff }']);
+  assert.deepEqual(found('html:root { --bg: #000000 }'), ['html:root { --bg: #000000 }']);
+  assert.deepEqual(found('.stage { --accent: red; --code-bg: #101010; --op-accent: #fff }'), ['.stage { --accent: red }', '.stage { --code-bg: #101010 }', '.stage { --op-accent: #fff }']);
+  assert.deepEqual(found(':root, .stage { --ink: #111111 }'), [':root, .stage { --ink: #111111 }']);
+  assert.deepEqual(found('@media (min-width: 1px) { .a { --surface: rgb(0 0 0) } }'), ['.a { --surface: rgb(0 0 0) }']);
+  assert.deepEqual(found('.a { --ink: color-mix(in srgb, var(--ink) 80%, transparent) }'), ['.a { --ink: color-mix(in srgb, var(--ink) 80%, transparent) }']);
+  // these are read by the cascade, are a var() (judged where it is declared), or are not a colour the audit reads
+  assert.deepEqual(found(":root { --ink: #fff } :ROOT[data-variant='night'] { --ink: #000 } :root[data-variant=night][data-tone=sun], :root[data-tone=sun] { --bg: #123456 }"), []);
+  assert.deepEqual(found('.bd-code { --ink: var(--code-plain); --accent: var(--code-fn, #fff); --ink-2: inherit; --ink-3: unset }'), []);
+  assert.deepEqual(found('.panel { --hair: rgba(20, 18, 15, 0.22); --hair-strong: #000; --accent-strong: #123456; --font-sans: serif }'), []);
+  assert.deepEqual(found('.a { --my-ink: #fff; --Ink: #fff; --ink-x: #fff; ink: #fff; --code-bgx: #000 }'), []); // custom property names are case-sensitive
+  assert.deepEqual(found('.a { --ink: #fff; /* decorative */ } .b { --bg: #000 /* decorative */; }'), []);
+  assert.deepEqual(found('.a { /* --ink: #fff; */ color: var(--ink) }'), []); // a commented-out declaration is not one
+  // an @import of a scoped package ends in a `;` and holds an `@`: it must not leak into the next rule's selector (it made `:root` look like another selector)
+  const imported = ":root { --ink: #111111; color: #fff }";
+  for (const head of ["@import '@fontsource/inter/400.css';", '@charset "utf-8"; @import url("@fontsource-variable/fraunces/opsz-italic.css");', '@layer base, theme;']) {
+    assert.deepEqual(found(`${head} ${imported}`), [], head);
+    assert.deepEqual(literalTextColors(`${head} ${imported}`), [], head);
+    assert.deepEqual(found(`${head} .a { --ink: #fff }`), ['.a { --ink: #fff }'], head); // and a real override after it is still found
+  }
+  assert.deepEqual(found('@font-face { font-family: X; src: url(x.woff2) } @media (min-width: 1px) { .a { --bg: #000 } }'), ['.a { --bg: #000 }']); // block at-rules are left alone
+  // a token a theme lists in contrast.pairs is read by the audit too
+  assert.deepEqual(literalTokenOverrides('.panel { --sheet-ink: #000000; --sheet-x: #fff }', ['sheet-ink']).map((f) => f.token), ['sheet-ink']);
+  const withPairs = lint({ manifest: { ...good().manifest, contrast: { pairs: [['sheet-ink', 'sheet'], ['#ffffff', 'sheet']] } }, css: good().css + ' :root { --sheet-ink: #111111; --sheet: #ffffff; } .panel { --sheet-ink: #eeeeee; --sheet: var(--bg); }' }).errors;
+  assert.deepEqual(withPairs.filter((m) => /outside :root/.test(m)).map((m) => (m.match(/--[\w-]+: [#\w]+/) ?? [])[0]), ['--sheet-ink: #eeeeee'], withPairs.join('\n'));
+  // the contract reports it, naming the selector, the token and the value; the kit's own re-scoping passes
+  const e = lint({ css: good().css + ' html[data-variant=night] { --ink: #ffffff; }' }).errors;
+  assert.ok(e.some((m) => m.includes('html[data-variant=night]') && m.includes('--ink') && m.includes('#ffffff') && /outside :root/.test(m)), e.join('\n'));
+  assert.deepEqual(lint({ css: good().css + ' .bd-code { --ink: var(--code-plain); }' }).errors, []);
+});
+test('contractLint: a darkVariant in theme.json needs `export const darkVariant` in index.ts (init imports it)', () => {
+  const g = good();
+  const manifest = { ...g.manifest, darkVariant: 'night' };
+  assert.ok(lint({ manifest }).errors.some((m) => m.includes('index.ts') && m.includes('darkVariant')));
+  assert.deepEqual(lint({ manifest, indexTs: `${g.indexTs}\nexport const darkVariant = 'night';` }).errors, []);
+  assert.deepEqual(lint().errors, [], 'a theme without a darkVariant needs no such export');
+});
+// R47: starfield and western exported `theme.darkVariant` from an index.ts whose theme.json has no such key. Nothing in this repo type-checked
+// those modules, so the first sign was TS2339 in a talk that picked either theme. A module may only read the keys its theme.json declares.
+test('contractLint: index.ts may read only the theme.json keys that exist (a missing one fails `tsc` in the talk that picks the theme)', () => {
+  const g = good();
+  const reads = `${g.indexTs}\nimport theme from './theme.json';\nexport const darkVariant: string | undefined = theme.darkVariant;`;
+  const e = lint({ indexTs: reads }).errors;
+  assert.ok(e.some((m) => m.includes('index.ts') && m.includes('theme.darkVariant') && m.includes('theme.json')), e.join('\n'));
+  assert.deepEqual(lint({ manifest: { ...g.manifest, darkVariant: 'night' }, indexTs: reads }).errors, [], 'a key theme.json declares is fine');
+  assert.deepEqual(lint({ indexTs: `${g.indexTs}\nimport theme from './theme.json';\nexport const f2: string[] = theme.fonts;` }).errors, [], 'fonts is always declared');
+  const imp = `${g.indexTs}\nimport theme from './theme.json';`;
+  const two = lint({ indexTs: `${imp}\nexport const a = theme.nope; export const b = theme.nope; export const c = theme.alsoNope;` }).errors.filter((m) => m.includes('index.ts: reads'));
+  assert.equal(two.length, 2, 'one message per missing key, not per read');
+  assert.deepEqual(lint({ indexTs: `${imp}\n// theme.nope in a comment\n/* theme.nope too */\nexport const u = 'https://x.test/theme.nope';` }).errors.filter((m) => m.includes('index.ts: reads')).length, 0, 'comments are not reads');
+  const renamed = lint({ indexTs: `${g.indexTs}\nimport manifest from './theme.json';\nexport const x = manifest.nope;` }).errors;
+  assert.ok(renamed.some((m) => m.includes('manifest.nope')), 'the default import may have any local name');
+});
+test('contractLint: "tones": true (the shape before the gallery) is a warning, not an error, and still needs tone rules', () => {
+  const g = good();
+  const withTone = `${g.css} :root[data-tone='sun'] { --bg: #ffffff; }`;
+  const r = lint({ manifest: { ...g.manifest, tones: true }, css: withTone });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((m) => m.includes('"tones": true')));
+  assert.ok(lint({ manifest: { ...g.manifest, tones: true } }).errors.some((m) => m.includes('no :root[data-tone')));
+  assert.ok(lint({ manifest: { ...g.manifest, tones: 'yes' }, css: withTone }).errors.some((m) => m.includes('"tones" must be')));
+});
+test('contractLint: every theme.json font spec must be "[italic] <weight> <size>px <family>"', () => {
+  const g = good();
+  assert.ok(lint({ manifest: { ...g.manifest, fonts: ['400 24px Inter', 'bold Inter'] } }).errors.some((m) => m.includes('bold Inter')));
+  assert.deepEqual(lint({ manifest: { ...g.manifest, fonts: ['italic 400 24px "Inter Variable"'] } }).errors, []);
+});
+test('parseFontSpec / weightRange: the spec grammar, and the keywords a FontFace may report', () => {
+  assert.deepEqual(parseFontSpec('800 100px "Orbitron Variable"'), { italic: false, weight: 800, family: 'Orbitron Variable' });
+  assert.deepEqual(parseFontSpec('italic 400 24px Inter'), { italic: true, weight: 400, family: 'Inter' });
+  assert.equal(parseFontSpec('bold 24px Inter'), null);
+  assert.equal(parseFontSpec(7), null);
+  assert.deepEqual(weightRange('400'), [400, 400]);
+  assert.deepEqual(weightRange('100 900'), [100, 900]);
+  assert.deepEqual(weightRange('normal'), [400, 400]);
+  assert.deepEqual(weightRange('bold'), [700, 700]);
+  assert.deepEqual(weightRange(undefined), [400, 400]);
+  assert.equal(weightRange('heavy'), null);
+});
+const face = (family, weight, style = 'normal', status = 'loaded') => ({ family, weight, style, status });
+test('missingFonts: a face that reports "normal" or "bold" backs weight 400 or 700 (Number("normal") is NaN)', () => {
+  assert.deepEqual(missingFonts(['400 24px Inter', '700 24px Inter'], [face('Inter', 'normal'), face('Inter', 'bold')]), []);
+});
+test('missingFonts: ranges, quoted families, italics and faces that did not load', () => {
+  assert.deepEqual(missingFonts(['800 24px "Inter Variable"'], [face('"Inter Variable"', '100 900')]), []);
+  assert.deepEqual(missingFonts(['400 24px Inter'], [face('Inter', '700')]), ['400 24px Inter']);
+  assert.deepEqual(missingFonts(['italic 400 24px Inter'], [face('Inter', '400')]), ['italic 400 24px Inter']);
+  assert.deepEqual(missingFonts(['400 24px Inter'], [face('Inter', '400', 'normal', 'unloaded')]), ['400 24px Inter']);
+  assert.deepEqual(missingFonts(['nonsense'], []), ['nonsense (cannot parse)']);
 });

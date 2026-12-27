@@ -128,4 +128,4 @@
 .chip { border-width: 3px; font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.14em; color: var(--ink); }
 
 /* the giant outlined scene number behind everything (decoration: hide it from assistive tech) */
-.poster-numeral { position: absolute; font-family: var(--font-display); font-weight: 900; font-variation-settings: 'opsz' 144; line-height: 0.74; letter-spacing: -0.06em; color: transparent; -webkit-text-stroke: 5px var(--ink); opacity: 0.22; user-select: none; transition: opacity 400ms; }
+.poster-numeral { position: absolute; font-family: var(--font-display); font-weight: 900; font-variation-settings: 'opsz' 144; line-height: 0.74; letter-spacing: -0.06em; color: transparent; /* decorative: an outline, drawn by the --ink stroke below */ -webkit-text-stroke: 5px var(--ink); opacity: 0.22; user-select: none; transition: opacity 400ms; }

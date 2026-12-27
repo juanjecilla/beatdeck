@@ -25,6 +25,47 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
 - Vocabulary: **Theme** (art direction), **Variant** (a look switched live inside a theme: day/night) and **Tone** (the ground
   colour of one scene). The poster's old "edition" (`data-theme='dark'`, key `beatdeck-edition`) is now `data-variant='night'`
   and `beatdeck:data-variant`.
+- **A collection of themes** (`themes/README.md`): the index with a preview of each, how to use one, the contract and how to make one.
+  Added: **swiss** (the International Typographic Style: white, one red, Inter 800, hard rules instead of cards; day and night
+  variants, red/black/grey tones; no font package). The android green and the a11y per-person colours are documented there as
+  palette presets, not themes. Decision: `docs/adr/0003-themes-are-modules-chosen-at-build-time.md`.
+- **`npm run init -- --theme <name>`** takes any theme of the collection (`neutral` and `light` work as before; an unknown name
+  stops before anything is deleted and lists the valid ones). It wires the theme module into `deck/index.tsx` (the imports,
+  `fonts`, `variants`, `VariantToggle`, `ToneTheme` and a `deck/tones.ts`), sets the page's colour scheme from the theme's room and
+  removes the font packages of the other themes from `package.json` and `package-lock.json`. `npm run upgrade` refreshes
+  `themes/kit/` (it is engine), never touches `themes/<name>/` and never adds a font package for a theme the talk does not use.
+- **`npm run gallery -- <name|all>`** (beatdeck repository only, `init` removes it): builds `examples/gallery/`, one deck of eight
+  scenes (title, section, quote, code with every token kind, terminal, diagram, furniture, status), with one theme
+  (`BEATDECK_THEME`), checks the build offline, audits every beat in every variant (overflow, covered text, console errors, fonts
+  that did not load, any request to another origin) and shoots a contact sheet per variant and a thumbnail into
+  `docs/media/themes/`, but only when the whole run passed: a failed run leaves the committed previews alone and keeps its
+  contact sheets and beat frames in `artifacts/gallery-<name>/` (so `--out` must not be that directory or hold it; with `all`,
+  each theme is a run of its own, so the themes that passed before a failure have already published theirs). `--verify` also
+  walks every beat. The gallery asks a theme module for `fonts` and
+  `variants` only, as the contract says; its manifest and `darkVariant` come from `theme.json`.
+- `theme:check` also fails a theme whose variant axis is not named `look`, whose `tones` do not match its CSS, that sets a text
+  colour outside `:root` that is not a `var()` (a hex, a named colour, `rgb()`, `color-mix()`: it would escape the contrast
+  check; `inherit`, `currentColor` and `unset` pass, as does `/* decorative */`; comments are read first) or a literal value
+  for a colour token the audit reads (`--ink`, `--bg`, `--code-*`…) under any selector but `:root` (`html[data-variant='night']`,
+  `.stage`: the cascade would never see it; a `var()` passes), whose `theme.json`
+  names a `darkVariant` that `index.ts` does not export, whose font specs are not `[italic] <weight> <size>px <family>`, or that
+  opts out of the surface check (`"contrast": { "surface": false }`) without listing its panel's status colours. The old
+  `"tones": true` is accepted with a warning.
+- Fix: `init --theme constructor` (or `__proto__`) is an unknown theme and stops before anything is deleted; `startServer`
+  refuses a port that already answers instead of serving another run's build. Regression R45.
+- Fix: `export` and `verify` check the preview port before they delete their previous output (a busy port used to cost the
+  previous run's evidence); the gallery builds when the checkout's path has an apostrophe in it; `gallery --out` cannot be the
+  directory where a failed run keeps its frames (it deleted the previous previews and then reported the output as unchanged), and a
+  failed run keeps its beat frames as well as its contact sheets; `npm run upgrade` removes the repo-only `gallery` script that an
+  older upgrader added to a talk without the file it runs. Regression R46.
+- Fix: `npm run typecheck` compiles the theme modules (`tsconfig.json` includes `themes/`), and `theme:check` fails an `index.ts` that
+  reads a key its `theme.json` does not declare. Before, only poster's module was ever type-checked here, so `init --theme <name>`
+  could write a talk whose `npm run build` stopped on TS2339. Regression R47.
+- Fix (poster): the night variant's `--ok`, `--warning` and `--fault` were about 1.6:1 on a cream sheet. Sheets now use their own
+  status colours.
+- The skill asks the agent, when the speaker gave no brand and named no theme, to offer 2–3 themes from the collection with their
+  previews instead of defaulting silently to `neutral`. The exporting skill's variant example uses the collection's convention
+  (`look`, `data-variant`, `--variant=look=night`).
 
 ## 0.9.1
 - Fix: the offline check no longer fails a build whose code snippets show an Android XML namespace

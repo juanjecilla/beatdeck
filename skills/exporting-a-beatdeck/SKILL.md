@@ -42,16 +42,16 @@ line each. The speaker decides whether an accepted loss (an `auto` beat's motion
 
 ## 4 · Variants
 
-A look the speaker switches live (dark/light on a key) is a **variant**. Declare it in `defineDeck` so the export can
-pin it:
+A look the speaker switches live (day/night on a key) is a **variant**. Declare it in `defineDeck` so the export can
+pin it (a theme from the collection exports it for you: `import { variants } from '../themes/swiss'`):
 
 ```ts
-variants: { theme: { attr: 'data-theme', values: ['dark', 'light'], default: 'dark' } },
+variants: { look: { attr: 'data-variant', values: ['day', 'night'], default: 'day' } },
 ```
 
 `attr` is the attribute the deck sets on `<html>`. The export reports any other `<html>` attribute the deck sets
 at load ("declare it in variants"): turn each into a declared variant, or confirm to the speaker that it does not
-change the look. Export the default for the main copy; `--variant=theme=light` or `--variant=all` for the others. Every run empties
+change the look. Export the default for the main copy; `--variant=look=night` or `--variant=all` for the others. Every run empties
 its output folder first: a second single-variant run deletes the first copy, so use `--variant=all` for both, or move
 the first output away before exporting the next.
 

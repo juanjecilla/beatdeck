@@ -10,13 +10,15 @@
 //
 // What it touches:
 //   engine   src/beatdeck/, skills/{building,exporting}-a-beatdeck/, scripts/{check-offline,verify,shot,export,lib,upgrade}.mjs,
-//            themes/neutral.css, themes/light.css → replaced. If you had edited one, your version is kept in
+//            themes/neutral.css, themes/light.css, themes/kit/ (the shared furniture and a11y parts) → replaced. If you had edited one, your version is kept in
 //            .beatdeck-backup/<time>/ first (engine files are not meant to be edited for one talk).
 //   shared   vite.config.ts, tsconfig.json, src/main.tsx, src/vite-env.d.ts, .gitignore, .gitattributes,
 //            .github/workflows/verify.yml → replaced only if you never edited them; otherwise the new version is written next
 //            to yours as <file>.beatdeck-new for you to merge.
 //   package.json → engine dependencies set to the new versions, missing engine scripts added. Nothing removed.
-//   never    deck/, index.html, README.md, AGENTS.md, CLAUDE.md, docs/, reference/, your own themes and scripts.
+//            A theme's font package is updated only if the talk already has it (`init --theme` removed the others on purpose).
+//   never    deck/, index.html, README.md, AGENTS.md, CLAUDE.md, docs/, reference/, themes/<name>/ (a theme belongs to the talk
+//            once `init` has copied it: edit it freely), your own themes and scripts.
 // .beatdeck.json records the version and a hash of every engine/shared file, so the next upgrade knows what
 // you changed.
 import { createHash } from 'node:crypto';
@@ -41,7 +43,7 @@ export function latestTag(lsRemote) {
   return 'v' + versions[versions.length - 1].join('.');
 }
 
-export const ENGINE_DIRS = ['src/beatdeck', 'skills/building-a-beatdeck', 'skills/exporting-a-beatdeck'];
+export const ENGINE_DIRS = ['src/beatdeck', 'skills/building-a-beatdeck', 'skills/exporting-a-beatdeck', 'themes/kit'];
 export const ENGINE_FILES = ['scripts/build.mjs', 'scripts/check-offline.mjs', 'scripts/verify.mjs', 'scripts/shot.mjs', 'scripts/export.mjs', 'scripts/lib.mjs', 'scripts/present.mjs', 'scripts/doctor.mjs', 'scripts/upgrade.mjs', 'scripts/theme-check.mjs', 'themes/neutral.css', 'themes/light.css'];
 // shared config: [path in the talk, path in the beatdeck repo]
 export const SHARED = [
@@ -52,7 +54,7 @@ export const SHARED = [
 export const SHARED_FILES = SHARED.map(([t]) => t);
 const MANIFEST = '.beatdeck.json';
 // scripts that belong to the beatdeck repo itself, never to a talk
-const REPO_ONLY_SCRIPT = (k) => k.includes('kernel-panic') || k.endsWith(':i18n') || k === 'i18n' || k === 'init' || k === 'test' || k.startsWith('test:');
+const REPO_ONLY_SCRIPT = (k) => k.includes('kernel-panic') || k.endsWith(':i18n') || k === 'i18n' || k === 'init' || k === 'gallery' || k === 'test' || k.startsWith('test:');
 // engine scripts whose old default value is replaced by the new one (an edited script is left alone)
 const PREVIOUS_SCRIPTS = {
   build: ['tsc --noEmit -p . && vite build && node scripts/check-offline.mjs dist deck'],
@@ -63,6 +65,18 @@ const PREVIOUS_SCRIPTS = {
 export function forTalk(path, text) {
   if (path === 'tsconfig.json') return text.replace(/,\s*"examples"/, '').replace(/,\s*"templates"/, '');
   return text;
+}
+
+/** The themes of the collection in `root`: folders of themes/ that have a theme.json. */
+export function themeDirs(root) {
+  const dir = join(root, 'themes');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((n) => statSync(join(dir, n)).isDirectory() && existsSync(join(dir, n, 'theme.json'))).sort();
+}
+
+/** Every font package any theme of the collection in `root` lists in its theme.json. */
+export function themePackages(root) {
+  return new Set(themeDirs(root).flatMap((n) => JSON.parse(readFileSync(join(root, 'themes', n, 'theme.json'), 'utf8')).packages ?? []));
 }
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 16);
@@ -166,13 +180,16 @@ async function main() {
     else { write(`${f}.beatdeck-new`, next); log.newBeside.push(f); }
   }
 
-  // 4 · package.json: engine deps to the new versions, missing scripts added
+  // 4 · package.json: engine deps to the new versions, missing scripts added.
+  // A theme's font package is only ever updated: `init --theme` removed the other themes' fonts on purpose.
   const pkgPath = join(root, 'package.json');
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+  const themeFonts = themePackages(src);
   for (const field of ['dependencies', 'devDependencies']) {
     pkg[field] ??= {};
     for (const [dep, v] of Object.entries(upPkg[field] ?? {})) {
       const mine = pkg.dependencies?.[dep] ?? pkg.devDependencies?.[dep];
+      if (mine === undefined && themeFonts.has(dep)) continue;
       if (mine === v) continue;
       if (field === 'devDependencies' && pkg.dependencies?.[dep]) pkg.dependencies[dep] = v; else pkg[field][dep] = v;
       log.pkg.push(`${dep} ${mine ?? '(new)'} → ${v}`);
@@ -187,6 +204,11 @@ async function main() {
     }
     (pkg.scripts ??= {})[k] = v;
     log.pkg.push(`script "${k}" added`);
+  }
+  // the repo-only `gallery` script: an upgrader older than this one imports it (its filter does not know it) but never gets the file it runs
+  if (pkg.scripts?.gallery && pkg.scripts.gallery === upPkg.scripts?.gallery && !existsSync(join(root, 'scripts/gallery.mjs'))) {
+    delete pkg.scripts.gallery;
+    log.pkg.push('script "gallery" removed (it runs a file of the beatdeck repository, which a talk does not have)');
   }
   if (!dry) writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 

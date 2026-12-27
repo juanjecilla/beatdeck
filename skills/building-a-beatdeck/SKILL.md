@@ -21,7 +21,7 @@ If the working directory has no `src/beatdeck/`, scaffold one, clean it and inst
 
 ```bash
 npx degit juanjecilla/beatdeck my-talk && cd my-talk
-npm run init -- --title "<title>" --author "<speaker>" --lang <en|es|…> [--theme light] [--demo]
+npm run init -- --title "<title>" --author "<speaker>" --lang <en|es|…> [--theme <name>] [--demo]
 npm install
 ```
 
@@ -31,7 +31,7 @@ theme into the deck. `deck/` becomes a **blank two-scene starter** (standby + ti
 on; `--demo` keeps beatdeck's 6-scene demo instead, as a reference to read and replace. It also creates
 `reference/` (put the source there), `docs/CONTENT-AUDIT.md` and `docs/RUNBOOK.md` from the templates, the talk's
 `AGENTS.md` and a CI workflow that builds and verifies every push.
-Use `--theme light` when the room is bright or the talk is streamed. Run it once; it deletes itself.
+`--theme` takes `neutral` (the default), `light` (a bright room or a stream) or any theme of the collection in `themes/` (step 4). Run it once; it deletes itself.
 It also resets the demo's `qrUrl` to `TODO` and clears its tagline: set the real QR target only from the source.
 
 Then read `AGENTS.md`. The demo deck (on GitHub in `deck/`, or locally with `init --demo`) is the reference
@@ -66,7 +66,7 @@ target URL, real screenshots/logos/photos. Put originals in `reference/` (read-o
 
 **Nobody to ask?** If you are working without the speaker, decide, record each decision in the audit's
 "Decisions taken on the speaker's behalf", and list them in your hand-off. Keep the neutral theme and its
-accent unless a brand is given — choosing a palette is an art direction, not a default.
+accent unless a brand is given or the speaker named a theme — choosing a theme is an art direction, not a default, so list it too.
 
 Real artefacts beat redraws: if the source shows a tweet, a logo, a product photo or a meme, use the real file.
 Never invent quotes, numbers, tweet text, URLs or logos. Missing facts become explicit `TODO`s and questions.
@@ -98,11 +98,21 @@ Turn the audit into `deck/scenes.ts` (`SceneDef[]`). Rules (details in `referenc
 
 ## 4 · Visual direction
 
-Default to the neutral theme (`themes/neutral.css`): near-black stage, off-white type, one accent, hairlines,
-huge editorial type, negative space. Bright room, daylight or a stream → `themes/light.css` on top of it
-(`init --theme light` does this). If the speaker has a brand, change tokens (`--accent`, fonts, `--bg`) in a
-theme file — do not invent a new art direction, decorative labels, stickers, gradients, rounded cards or a
-dashboard look. If a design reference exists (Figma, a v3 HTML prototype, a brand book), it decides *how it
+A **theme** is a deck's whole art direction. `themes/README.md` lists the collection with the look, the room
+and the best use of each; `init --theme <name>` wires one. Choose like this, and never invent a direction of your own:
+
+- **The speaker has a brand** → keep `neutral` (or `light`) and change tokens (`--accent`, fonts, `--bg`) in a
+  theme file you own.
+- **They named a theme** → use it.
+- **Neither** → offer 2–3 themes that fit what the talk does (a story, an argument, a technical walk-through) and the
+  room, each with its preview, and let the speaker choose. The previews live in the beatdeck repository, not in the
+  talk: https://github.com/juanjecilla/beatdeck/tree/main/themes (checked 2026-12-26). Nobody to ask, or they decline →
+  `neutral`: near-black stage, off-white type, one accent, hairlines, huge editorial type, negative space
+  (`light` for a bright room, daylight or a stream).
+
+A theme may have **variants** (day/night on key T) and **tones** (the ground colour of a scene): map scene ids to tones in
+`deck/tones.ts`, and run `npm run theme:check -- <name>` after changing a token. Do not add decorative labels, stickers,
+gradients, rounded cards or a dashboard look on top of a theme that does not have them. If a design reference exists (Figma, a v3 HTML prototype, a brand book), it decides *how it
 looks and moves*; the source decides *what is said*. Record conflicts in the audit.
 
 Fonts must be local: `@fontsource-variable/*` packages or `.woff2` files in the deck, plus their specs in

@@ -11,15 +11,20 @@
 // Exits 1 on any failure. Warnings never fail.
 //
 // Contract (what a theme must define, see themes/README.md):
-//   · theme.json: name (= folder), title, summary, packages, fonts, variants, room
-//   · <name>.css declares, in plain `:root`, the base tokens and all 17 --code-* tokens, and the five type roles
-//   · index.ts imports neutral.css → kit/kit.css → ./<name>.css, and exports fonts and variants
+//   · theme.json: name (= folder), title, summary, packages, fonts, variants (at most one axis, named "look"), room, tones
+//     (false, or a map of the gallery's scene ids to the theme's tones: {"02": "violet"})
+//   · <name>.css declares, in plain `:root`, the base tokens and all 17 --code-* tokens, and the five type roles;
+//     outside `:root` a text colour (`color:`) is a var(), never a literal, so that the contrast check sees it
+//     (a literal that is not text, or not meant to be read, carries a `/* decorative */` comment after it)
+//   · index.ts imports neutral.css → kit/kit.css → ./<name>.css, and exports fonts and variants (and darkVariant when theme.json has one), and reads only keys theme.json declares
+//   · every font spec is "[italic] <weight> <size>px <family>"; every text colour outside :root is a var() (or inherit/currentColor/unset), and so is every colour token the audit reads
 //   · every non-default variant value has a [data-variant='…'] rule; a theme with `tones` has [data-tone='…'] rules
 //   · README.md; links in it carry "checked YYYY-MM-DD"
 // Contrast: it cascades neutral.css → kit.css → <name>.css the way the browser would for
 // <html data-variant="…" data-tone="…"> (rule specificity first, then source order), for every variant value × every tone
 // (+ none), and requires 4.5:1 for:
-//   · ink, ink-2, ink-3, accent on bg, and on surface (`contrast.surface: false` opts out: a theme whose panels re-scope the tokens)
+//   · ink, ink-2, ink-3, accent on bg, and on surface (`contrast.surface: false` opts out: a theme whose panels re-scope the
+//     tokens, which must then list the panel's ink, accent and ok/warning/fault pairs in `contrast.pairs` itself)
 //   · every --code-* on --code-bg, which must be opaque (a code block sits on the stage, a panel or a sheet: its backdrop is not known)
 //   · ok, warning, fault on bg and surface, in every tone (a tone whose ground they do not read on restates them)
 //   · --op-accent on the operator UI (#161616), white on --op-accent-strong
@@ -550,6 +555,108 @@ export function contrastAudit(blocks, manifest) {
   return { checked, failures: [...new Set(failures)], notes: [...new Set(notes)], looks: looks.length, tones: tones.length };
 }
 
+// ── literal text colours ─────────────────────────────────────────────────────────────────────────────────────────────
+const ROOT_ONLY = /^:root(?:\[[^\]]+\])*(?:\s*,\s*:root(?:\[[^\]]+\])*)*$/i; // :ROOT is :root
+/** What a text colour outside :root may be: a token, or a keyword that adds no colour of its own (it follows the parent's). */
+const TOKEN_OR_INHERITED = /^(?:var\(|inherit\b|currentcolor\b|unset\b)/i;
+const DECORATIVE_MARK = '\u0000';
+
+/**
+ * The rules whose selector is not made of `:root` alone: { selector, body }. Comments are read first: a commented-out
+ * declaration is not one, a brace in a comment is not a rule, and `/* decorative *\/` leaves DECORATIVE_MARK behind.
+ * (`html:root`, `html[data-variant=…]`, `.stage` and `:root, .stage` all count as outside: the cascade reads `:root` only.)
+ */
+function* rulesOutsideRoot(css) {
+  const clean = css
+    .replace(/\/\*([\s\S]*?)\*\//g, (_, c) => (/decorative/i.test(c) ? ` ${DECORATIVE_MARK} ` : ' '))
+    // a statement at-rule (`@import '@fontsource/x';`, `@charset`, `@layer a, b;`) has no block: left in, the `@` inside its string
+    // starts the next rule's selector in the middle of it (`fontsource/x'; :root`) and `:root` no longer looks like `:root`
+    .replace(/@[\w-]+[^{};]*;/g, ' ');
+  for (const m of clean.matchAll(/([^{}@]+?)\s*{([^{}]*)}/g)) {
+    const selector = m[1].replace(/\s+/g, ' ').trim();
+    if (selector && !ROOT_ONLY.test(selector)) yield { selector, body: m[2] };
+  }
+}
+
+/**
+ * `color:` declarations outside `:root` whose value is not a `var()` (the contrast check reads tokens only, so any other
+ * text colour (a hex, a named colour, rgb(), color-mix()…) would escape it). `inherit`, `currentColor` and `unset` add no
+ * colour of their own and pass. `/* decorative *\/` right after the declaration, or before its `;`, opts it out.
+ * Comments are read first: a commented-out declaration is not one, and a brace in a comment is not a rule.
+ * The property name and `:root` ignore case, as they do in a browser (`COLOR: #fff` is a text colour, `:ROOT` is `:root`).
+ */
+export function literalTextColors(css) {
+  const out = [];
+  for (const { selector, body } of rulesOutsideRoot(css)) {
+    for (const d of body.matchAll(/(?<![\w-])color\s*:\s*([^;}]+?)\s*(;|$)\s*(\u0000)?/gi)) {
+      const decorative = !!d[3] || d[1].includes(DECORATIVE_MARK);
+      const value = d[1].replace(DECORATIVE_MARK, '').trim();
+      if (!TOKEN_OR_INHERITED.test(value) && !decorative) out.push({ selector, value });
+    }
+  }
+  return out;
+}
+
+/** The colour tokens `contrastAudit` reads. Hairlines, `--accent-strong` and the font stacks draw no text it judges. */
+const AUDITED_TOKENS = new Set(['bg', 'surface', 'ink', 'ink-2', 'ink-3', 'accent', 'ok', 'warning', 'fault', 'op-accent', 'op-accent-strong', ...CODE_TOKENS]);
+
+/**
+ * Declarations of a token the contrast audit reads (AUDITED_TOKENS) under a selector other than `:root`, whose value is
+ * not a `var()`: { selector, token, value }. The cascade reads `:root` rules only, so `html[data-variant='night'] { --ink: #fff }`
+ * or `.stage { --bg: #000 }` would change a colour the audit never sees. A `var()` (and `inherit`/`unset`) is fine: the kit's
+ * `.bd-code { --ink: var(--code-plain) }` re-scopes onto tokens that are judged where they are declared. `/* decorative *\/`
+ * opts a declaration out. Custom property names are case-sensitive (`--Ink` is not `--ink`). `extraTokens` are the
+ * token names a theme lists in `contrast.pairs`: the audit reads those too.
+ */
+export function literalTokenOverrides(css, extraTokens = []) {
+  const audited = new Set([...AUDITED_TOKENS, ...extraTokens]);
+  const out = [];
+  for (const { selector, body } of rulesOutsideRoot(css)) {
+    for (const d of body.matchAll(/(?<![\w-])--([\w-]+)\s*:\s*([^;}]+?)\s*(;|$)\s*(\u0000)?/g)) {
+      if (!audited.has(d[1])) continue;
+      const decorative = !!d[4] || d[2].includes(DECORATIVE_MARK);
+      const value = d[2].replace(DECORATIVE_MARK, '').trim();
+      if (!TOKEN_OR_INHERITED.test(value) && !decorative) out.push({ selector, token: d[1], value });
+    }
+  }
+  return out;
+}
+
+// ── font specs ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// theme.json `fonts` are document.fonts.load() specs; the gallery proves each one is backed by a loaded @font-face.
+const FONT_SPEC = /^(?:(italic|oblique)\s+)?(\d{3})\s+[\d.]+px\s+(.+)$/;
+const unquote = (f) => String(f).replace(/^["']|["']$/g, '');
+
+/** "800 100px \"Orbitron Variable\"" → { italic, weight, family }, or null when it is not "[italic] <weight> <size>px <family>". */
+export function parseFontSpec(spec) {
+  const m = typeof spec === 'string' ? spec.match(FONT_SPEC) : null;
+  return m ? { italic: !!m[1], weight: Number(m[2]), family: unquote(m[3]) } : null;
+}
+
+/** A FontFace `weight` as [low, high]: "400", "100 900", or the keywords a face may report instead ("normal" is 400, "bold" 700). */
+export function weightRange(weight) {
+  const keyword = { normal: 400, bold: 700 };
+  const nums = String(weight ?? 'normal').trim().split(/\s+/).map((w) => keyword[w.toLowerCase()] ?? Number(w));
+  if (!nums.length || nums.length > 2 || nums.some((n) => !Number.isFinite(n))) return null;
+  return [nums[0], nums[1] ?? nums[0]];
+}
+
+/** The specs that no loaded face backs. `faces` are { family, weight, style, status } read from document.fonts. */
+export function missingFonts(specs, faces) {
+  const out = [];
+  for (const spec of specs) {
+    const want = parseFontSpec(spec);
+    if (!want) { out.push(`${spec} (cannot parse)`); continue; }
+    const backed = faces.some((f) => {
+      if (unquote(f.family) !== want.family || f.status !== 'loaded') return false;
+      const range = weightRange(f.weight);
+      return !!range && want.weight >= range[0] && want.weight <= range[1] && (f.style !== 'normal') === want.italic;
+    });
+    if (!backed) out.push(spec);
+  }
+  return out;
+}
+
 // ── the contract ───────────────────────────────────────────────────────────────────────────────────────────────────
 /**
  * Static rules for themes/<name>/. Returns { errors, warnings, auditable }: `auditable` is false when theme.json is too
@@ -566,6 +673,7 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
   for (const k of ['title', 'summary']) need(typeof manifest[k] === 'string' && manifest[k].trim(), `theme.json: "${k}" is required (a string)`);
   need(Array.isArray(manifest.packages), 'theme.json: "packages" must be a list of npm font packages (can be empty)');
   need(Array.isArray(manifest.fonts) && manifest.fonts.length > 0 && manifest.fonts.every((f) => typeof f === 'string'), 'theme.json: "fonts" must be a non-empty list of document.fonts.load specs');
+  for (const f of Array.isArray(manifest.fonts) ? manifest.fonts : []) if (typeof f === 'string') need(parseFontSpec(f), `theme.json: font spec "${f}" is not "[italic] <weight> <size>px <family>" (the gallery cannot match it to a loaded face)`);
   need(variantsOk, 'theme.json: "variants" must be an object (can be empty)');
   need(ROOMS.includes(manifest.room), `theme.json: "room" must be one of ${ROOMS.join(', ')}`);
   for (const [vn, v] of Object.entries(variantsOk ? manifest.variants : {})) {
@@ -587,6 +695,13 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
     }
     if (!pairsOk || !decorativeOk) auditable = false;
   }
+  const axes = Object.keys(variantsOk ? manifest.variants : {});
+  need(axes.length <= 1, 'theme.json: at most one variant axis per theme (the toggle and the gallery cycle one)');
+  need(axes.every((k) => k === 'look'), 'theme.json: the variant axis is named "look" (init and the gallery wire `variants.look`)');
+  if (manifest.contrast && typeof manifest.contrast === 'object' && !Array.isArray(manifest.contrast) && manifest.contrast.surface === false) {
+    const fgs = (Array.isArray(manifest.contrast.pairs) ? manifest.contrast.pairs : []).filter(isPair).map((pr) => pr[0]);
+    for (const st of ['ok', 'warning', 'fault']) need(fgs.some((f) => new RegExp(`(^|-)${st}$`).test(f)), `theme.json: contrast.surface is false (panels re-scope the tokens), so list the panel's ${st} colour in contrast.pairs, e.g. ["panel-${st}", "panel"]: nothing else checks it`);
+  }
 
   const written = cssProblems(`${name}.css`, css);
   errors.push(...written.errors);
@@ -602,12 +717,37 @@ export function contractLint({ dir, name, manifest, css, indexTs, readme, repoDe
       if (val === v.default) continue;
       need(blocks.some((b) => b.conds[attrKey(v)] === val), `${name}.css: no :root[${v.attr}='${val}'] rule: the variant "${val}" changes nothing`);
     }
-    if (manifest.tones) need(blocks.some((b) => b.conds['data-tone']), `${name}.css: theme.json says "tones": true but no :root[data-tone='…'] rule exists`);
+    const toneRules = new Set(blocks.map((b) => b.conds['data-tone']).filter(Boolean));
+    if (manifest.tones === undefined || manifest.tones === false) {
+      need(!toneRules.size, `${name}.css defines :root[data-tone='…'] rules but theme.json has no "tones": list the tones the gallery shows ({"02": "violet"})`);
+    } else if (manifest.tones === true) {
+      // the shape before the gallery: a flag. Themes copied into a talk with it keep checking; the gallery shows no tone for it
+      need(toneRules.size > 0, `theme.json has "tones": true but ${name}.css defines no :root[data-tone='…'] rule`);
+      warnings.push('theme.json: "tones": true is the old shape; list the tones the gallery shows ({"02": "violet"}) to see them in the previews');
+    } else {
+      need(manifest.tones && typeof manifest.tones === 'object' && !Array.isArray(manifest.tones), 'theme.json: "tones" must be false, or a map of the gallery\'s scene ids to tones ({"02": "violet"})');
+      for (const [scene, tone] of Object.entries(manifest.tones && typeof manifest.tones === 'object' ? manifest.tones : {})) {
+        need(toneRules.has(tone), `theme.json: tones["${scene}"] is "${tone}", which has no :root[data-tone='${tone}'] rule`);
+      }
+    }
+    const pairTokens = (Array.isArray(manifest.contrast?.pairs) ? manifest.contrast.pairs : []).filter(isPair).flat().filter((t) => !t.startsWith('#'));
+    for (const l of literalTokenOverrides(css, pairTokens)) errors.push(`${name}.css: \`${l.selector}\` sets --${l.token}: ${l.value} outside :root. The contrast check reads :root rules only: declare the colour as a token in :root and point at it with var(), or add /* decorative */ after it`);
+    for (const l of literalTextColors(css)) errors.push(`${name}.css: \`${l.selector}\` sets color: ${l.value} outside :root. Use a token so the contrast check sees it, or add /* decorative */ after it`);
   }
 
   need(/import\s+['"]\.\.\/neutral\.css['"]/.test(indexTs) && /import\s+['"]\.\.\/kit\/kit\.css['"]/.test(indexTs) && indexTs.indexOf('neutral.css') < indexTs.indexOf('kit.css') && indexTs.indexOf('kit.css') < indexTs.indexOf(`./${name}.css`),
     `index.ts: must import ../neutral.css, then ../kit/kit.css, then ./${name}.css, in that order`);
   need(/export\s+const\s+fonts\b/.test(indexTs) && /export\s+const\s+variants\b/.test(indexTs), 'index.ts: must export `fonts` and `variants`');
+  if (manifest.darkVariant) need(/export\s+const\s+darkVariant\b/.test(indexTs), 'index.ts: theme.json names a darkVariant, so index.ts must `export const darkVariant` (init imports it into the deck)');
+  // index.ts may read only the keys theme.json declares: `theme.darkVariant` on a manifest without one is TS2339 in the talk that picks the theme (R47)
+  const code = indexTs.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const bound = /import\s+([A-Za-z_$][\w$]*)\s+from\s+['"]\.\/theme\.json['"]/.exec(code)?.[1];
+  if (bound) {
+    const reads = code.replace(/'[^'\n]*'|"[^"\n]*"/g, '""'); // './theme.json' is not a read of theme.json
+    for (const key of new Set([...reads.matchAll(new RegExp(`\\b${bound}\\.([A-Za-z_$][\\w$]*)`, 'g'))].map((m) => m[1]))) {
+      need(key in manifest, `index.ts: reads ${bound}.${key}, but theme.json has no "${key}" (TypeScript rejects it in a talk that picks this theme: drop the read or declare the key)`);
+    }
+  }
 
   need(readme != null, 'README.md is missing');
   if (readme && /https?:\/\//.test(readme)) need(/checked\s+20\d\d-\d\d-\d\d/i.test(readme), 'README.md has links but no "checked YYYY-MM-DD"');

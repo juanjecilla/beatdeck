@@ -1,6 +1,7 @@
 // Shared by verify.mjs and shot.mjs.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { chromium } from 'playwright-core';
 
 /**
@@ -24,25 +25,65 @@ export async function launchBrowser() {
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const name = (s, b) => `${String(s).padStart(2, '0')}-${String(b).padStart(2, '0')}`;
 
+/** The port `startServer` uses unless told otherwise (verify and export; shot and the gallery take 4176). */
+export const PREVIEW_PORT = 4174;
+
+/**
+ * Throws when something already answers on `port`. `startServer` calls it, and a script that is about to delete something
+ * (export and verify clear their output directory) must call it first: a refusal after the deletion costs the previous
+ * run's output, and freeing the port does not bring it back.
+ */
+export async function assertPortFree(port = PREVIEW_PORT) {
+  // `--strictPort` makes our vite exit when the port is taken, and the wait in startServer would then be answered by whoever holds it:
+  // another build, a preview left open, a second run. Nothing of ours is up yet, so anything that answers is not ours.
+  if (await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)) throw new Error(`port ${port} already answers: another run or a preview is using it (run one at a time, close the preview)`);
+}
+
 /**
  * Serve the deck locally: `vite preview` of a build (`dist`), or the dev server (`dev: true`, no build needed;
  * `mode` picks an example). Resolves to { base, stop }.
  */
-export async function startServer({ dist = 'dist', dev = false, mode, port = 4174, env = {} } = {}) {
+export async function startServer({ dist = 'dist', dev = false, mode, port = PREVIEW_PORT, env = {} } = {}) {
   const vite = 'node_modules/vite/bin/vite.js';
   const argv = dev
     ? [vite, '--host', '127.0.0.1', '--port', String(port), '--strictPort', ...(mode ? ['--mode', mode] : [])]
     : [vite, 'preview', '--outDir', dist, '--host', '127.0.0.1', '--port', String(port), '--strictPort'];
+  const base = `http://127.0.0.1:${port}/`;
+  await assertPortFree(port);
   const server = spawn(process.execPath, argv, { stdio: 'pipe', env: { ...process.env, ...env } });
   const stop = () => { try { server.kill(); } catch { /* already gone */ } };
   process.on('exit', stop);
-  const base = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(base)).ok) return { base, stop }; } catch { /* not up yet */ }
     await sleep(150);
   }
   stop();
   throw new Error(`could not start vite on ${base}`);
+}
+
+/** True when two directories are the same one, or one is inside the other. */
+export function dirsOverlap(a, b) {
+  const inside = (from, to) => { const r = relative(resolve(from), resolve(to)); return r === '' || !(r === '..' || r.startsWith(`..${sep}`) || isAbsolute(r)); };
+  return inside(a, b) || inside(b, a);
+}
+
+/**
+ * The gallery stages a run's previews apart and calls this when the run is over. A passing run (`ok`) copies them over the
+ * committed previews in `out`; a failed one leaves `out` as it was and keeps its own contact sheets in `kept`, to look at, and
+ * the beat frames of its `frames` directory (the sheets show a beat too small to see a few pixels of overflow).
+ * `out` must be apart from `kept`: a failed run empties `kept` first. Returns { dir, files }: where the previews went.
+ */
+export function publishPreviews({ staged, out, kept, ok, frames }) {
+  if (dirsOverlap(out, kept)) throw new Error(`the preview output (${out}) and the failure archive (${kept}) overlap: use an --out apart from it`);
+  const dir = ok ? out : kept;
+  if (!ok) rmSync(kept, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const files = existsSync(staged) ? readdirSync(staged) : [];
+  for (const f of files) copyFileSync(join(staged, f), join(dir, f));
+  if (!ok && frames && existsSync(frames)) {
+    for (const f of readdirSync(frames)) if (f.endsWith('.png') && statSync(join(frames, f)).isFile()) copyFileSync(join(frames, f), join(dir, f));
+  }
+  return { dir, files };
 }
 
 /** Wait until nothing animates (GSAP + finite CSS; two quiet polls in a row), at least `min`, at most `max` ms. */
