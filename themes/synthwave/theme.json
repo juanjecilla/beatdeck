@@ -1,0 +1,42 @@
+{
+  "name": "synthwave",
+  "title": "Synthwave",
+  "summary": "A retro-futurist night drive: a violet sky glowing to the horizon, a neon grid floor, Orbitron capitals with a pink glow; or a pastel day.",
+  "packages": [
+    "@fontsource-variable/orbitron",
+    "@fontsource-variable/exo-2"
+  ],
+  "fonts": [
+    "800 100px \"Orbitron Variable\"",
+    "500 32px \"Exo 2 Variable\"",
+    "500 32px \"JetBrains Mono Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["night", "day"],
+      "default": "night"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "magenta",
+    "07": "magenta"
+  },
+  "contrast": {
+    "pairs": [
+      ["ink", "sky-a"],
+      ["ink-3", "sky-a"],
+      ["accent", "sky-a"],
+      ["cyan", "sky-a"],
+      ["ink", "floor"],
+      ["ink-3", "floor"],
+      ["accent", "floor"],
+      ["cyan", "floor"],
+      ["cyan", "bg"],
+      ["cyan", "surface"]
+    ]
+  }
+}

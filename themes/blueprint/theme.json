@@ -1,0 +1,31 @@
+{
+  "name": "blueprint",
+  "title": "Blueprint",
+  "summary": "An engineering drawing: a blue sheet with a drafting grid and border, white linework, Plex capitals, dimension-line rules; blue or white paper.",
+  "packages": [
+    "@fontsource-variable/ibm-plex-sans",
+    "@fontsource/ibm-plex-mono"
+  ],
+  "fonts": [
+    "600 100px \"IBM Plex Sans Variable\"",
+    "400 32px \"IBM Plex Sans Variable\"",
+    "500 32px \"IBM Plex Mono\"",
+    "400 32px \"IBM Plex Mono\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["blue", "white"],
+      "default": "blue"
+    }
+  },
+  "darkVariant": "blue",
+  "room": "both",
+  "tones": {
+    "02": "navy",
+    "07": "navy"
+  },
+  "contrast": {
+    "pairs": []
+  }
+}
