@@ -172,7 +172,8 @@ const BANG = /[ \t\r\n\f]*![ \t\r\n\f]*important[ \t\r\n\f]*$/i;
 const startsName = (code, at) => /^(?:-?[A-Za-z_\u0080-\uFFFF]|--)/.test(code.slice(at, at + 2));
 
 /**
- * Every style rule of a stylesheet, one entry per selector of a comma list: { selector, decls: { token: value }, important, atRules },
+ * Every style rule of a stylesheet, one entry per selector of a comma list: { selector, list, decls: { token: value }, important, atRules }
+ * (`list` is every selector of the comma list the rule was written with: a browser drops the rule whole when one of them is invalid),
  * and the problems found on the way. `important` is the set of tokens whose declaration in the rule is `!important` (their value
  * in `decls` has the flag removed). `atRules` are the at-rule preludes the rule sits inside (`@media …`).
  * What a browser does is followed, not guessed:
@@ -268,7 +269,7 @@ export function parseSheet(css) {
       }
       if (selectors.some((x) => !x)) { sc.note(i, 'an empty selector in a list: a browser drops the whole rule (remove the extra comma)'); i = next; continue; }
       const { decls, important } = readDeclarations(block + 1, match[block]);
-      for (const selector of selectors) rules.push({ selector, decls, important, atRules });
+      for (const selector of selectors) rules.push({ selector, list: selectors, decls, important, atRules });
       i = next;
     }
   };
@@ -291,7 +292,11 @@ const ROOT = /^:root(?![\w-])/i; // a pseudo-class name is case-insensitive: :RO
  * The whitespace around the parts is CSS whitespace (space, tab, LF, CR, FF) and nothing else: a no-break space before the
  * name is part of the name (no element has that attribute), so the selector is not placed, and next to an unquoted value
  * it is part of the value.
+ * An attribute name and an unquoted value must be CSS identifiers (`night`, `-a`, `_a`; not `02`, `-1`, `a.b`, `a;b`, `!`): a
+ * browser drops the whole rule when they are not, so reading them as written would apply a rule that never applies. A quoted
+ * value is text, but one with a backslash (an escape this does not undo) or a raw line break (it ends the string) is not read.
  */
+const IDENT = /^(?:--|-?[A-Za-z_\u0080-\uFFFF])[\w\u0080-\uFFFF-]*$/; // Chromium's selector parser, checked 2026-12-27: never accepts less than this
 export function rootConds(selector) {
   if (!ROOT.test(selector)) return undefined;
   const rest = selector.slice(':root'.length);
@@ -300,11 +305,19 @@ export function rootConds(selector) {
   while (attr.lastIndex < rest.length) {
     const m = attr.exec(rest);
     const name = m?.[1].toLowerCase();
-    if (!m || Object.hasOwn(conds, name)) return null;
-    conds[name] = m[2] ?? m[3] ?? m[4];
+    if (!m || Object.hasOwn(conds, name) || !IDENT.test(m[1])) return null;
+    const value = m[2] ?? m[3] ?? m[4];
+    if (m[4] !== undefined ? !IDENT.test(value) : /[\\\n\r\f]/.test(value)) return null;
+    conds[name] = value;
   }
   return conds;
 }
+
+/**
+ * A rule is applied only when every selector of its list is valid, and the checker can judge no selector but a plain `:root`
+ * (`1q`, `.1q` and `:hovr` look like selectors and are not): so a `:root` rule is placed from a list of plain `:root` rules only.
+ */
+const onlyRoots = (list) => list.every((m) => rootConds(m));
 
 /** The plain `:root[...]` rules of a stylesheet: { conds: { 'data-x': 'y' }, decls: { token: value }, important: Set of tokens, order }. */
 export function rootBlocks(css, fileOrder = 0) {
@@ -312,7 +325,7 @@ export function rootBlocks(css, fileOrder = 0) {
   let n = 0;
   for (const r of styleRules(css)) {
     const conds = rootConds(r.selector);
-    if (!conds || r.atRules.length) continue; // not :root, a selector we cannot read (unsupportedRootRules), or inside an at-rule
+    if (!conds || r.atRules.length || !onlyRoots(r.list)) continue; // not :root, a selector we cannot read (unsupportedRootRules), inside an at-rule, or in a list with anything else
     blocks.push({ conds, decls: r.decls, important: r.important, order: fileOrder * 1e6 + n++ });
   }
   return blocks;
@@ -331,9 +344,11 @@ const withoutStrings = (selector) => selector.replace(/"(?:[^"\\]|\\[\s\S])*"|'(
  * of the literal-override lint, which looks at every selector that is not plain `:root`.)
  */
 export function unsupportedRootRules(css) {
+  const seen = new Set();
   return styleRules(css)
-    .filter((r) => NAMES_ROOT.test(withoutStrings(r.selector)) && Object.keys(r.decls).length && (!rootConds(r.selector) || r.atRules.length))
-    .map((r) => (r.atRules.length ? `${r.atRules.join(' ')} { ${r.selector} }` : r.selector));
+    .filter((r) => r.list.some((m) => NAMES_ROOT.test(withoutStrings(m))) && Object.keys(r.decls).length && (!onlyRoots(r.list) || r.atRules.length))
+    .filter((r) => !seen.has(r.list) && seen.add(r.list)) // a list is one rule: named once
+    .map((r) => (r.atRules.length ? `${r.atRules.join(' ')} { ${r.list.join(', ')} }` : r.list.join(', ')));
 }
 
 /** The errors for unsupportedRootRules, each starting with the file it is in (`demo.css: …`). */

@@ -100,7 +100,8 @@ test('rootConds / unsupportedRootRules: a :root rule the checker cannot place is
   for (const odd of [':root[data-tone]', ':root[data-tone~=sun]', ":root[data-tone='sun' i]", ':root.dark', ':root:not([data-y])']) assert.equal(rootConds(odd), null, odd);
   const sheet = `:root { --a: #fff } :root[data-x] { --a: #000 } :root.dark, :root:not([data-y]) { --b: #111 } :root.plain { color: red }
     @media (prefers-color-scheme: dark) { :root { --a: #222 } } @font-face { font-family: X; src: url(x.woff2) }`;
-  assert.deepEqual(unsupportedRootRules(sheet), [':root[data-x]', ':root.dark', ':root:not([data-y])', '@media (prefers-color-scheme: dark) { :root }']);
+  // a comma list is one rule, so it is named once, whole (R66)
+  assert.deepEqual(unsupportedRootRules(sheet), [':root[data-x]', ':root.dark, :root:not([data-y])', '@media (prefers-color-scheme: dark) { :root }']);
   assert.equal(rootBlocks(sheet).length, 1); // only the plain :root
 });
 
@@ -321,7 +322,7 @@ test('a declaration is read as a browser reads it: an empty value is a value, a 
   assert.equal(inkAfter(':root { --x: [a;--ink:#111111]; }'), '#ffffff');
   assert.equal(inkAfter(':root { --x: {a;b}; --ink: #111111; }'), '#111111');
   assert.equal(inkAfter(':root, { --ink: #111111; }'), '#ffffff');
-  assert.equal(inkAfter(':root, .x { --ink: #111111; }'), '#111111');
+  assert.equal(inkAfter(':root, .x { --ink: #111111; }'), '#ffffff'); // a :root shares its rule with nothing else: the checker cannot tell whether `.x` is valid (R66)
   assert.equal(inkAfter(':root{\n--ink\n:\n#111111\n}'), '#111111');
 });
 
@@ -394,6 +395,58 @@ test('the engine sheets are held to the same reading: a :root rule the checker c
       assert.ok(bare.stdout.includes(`${file}: \`:is(:root)\` sets tokens the checker cannot place`), `${sheet}: ${bare.stdout}`);
     });
   }
+});
+
+test('a browser drops a rule whole when one selector in its list is invalid: an attribute name or an unquoted value that is not an identifier, or a member the checker cannot judge, places nothing (R66)', () => {
+  // Chromium, checked 2026-12-27: every rule below is invalid (the only selector, or one of the list), so --ink stays at the first rule
+  const inkFor = (src, attrs) => cascade(rootBlocks(`${BASE_INK} ${src}`), attrs).ink;
+  const night = { 'data-variant': 'night' };
+  for (const [src, attrs] of [
+    [':root[data-variant=02] { --ink: #111111; }', { 'data-variant': '02' }], // an unquoted value must be an identifier: quote it
+    [':root[data-variant=a.b] { --ink: #111111; }', { 'data-variant': 'a.b' }],
+    [':root[data-variant=-1] { --ink: #111111; }', { 'data-variant': '-1' }],
+    [':root[data-variant=a;b] { --ink: #111111; }', { 'data-variant': 'a;b' }],
+    [':root[data-variant=!] { --ink: #111111; }', { 'data-variant': '!' }],
+    [':root[1x=night] { --ink: #111111; }', { '1x': 'night' }], // so must an attribute name
+    [':root[data-variant=night], :root[e=!] { --ink: #111111; }', night], // one invalid member drops the whole list, the valid one too
+    [':root[data-variant=night], :root[1x=a] { --ink: #111111; }', night],
+    [':root[data-variant=night], 1q { --ink: #111111; }', night],
+    [':root[data-variant=night], .1q { --ink: #111111; }', night],
+    [':root[data-variant=night], :hovr { --ink: #111111; }', night],
+    // the checker cannot tell a good member from a bad one, so a :root shares its rule with nothing that is not a plain :root
+    [':root, .x { --ink: #111111; }', {}],
+    ['.x, :root { --ink: #111111; }', {}],
+    [':root[data-variant=night], .x { --ink: #111111; }', night],
+  ]) {
+    assert.equal(inkFor(src, attrs), '#ffffff', src);
+    assert.deepEqual(unsupportedRootRules(src), [src.slice(0, src.indexOf(' {'))], src); // named once, as the whole list
+    const errors = lint({ css: `${good().css}\n${src}` }).errors;
+    assert.ok(errors.some((m) => m.includes(`\`${src.slice(0, src.indexOf(' {'))}\``) && m.includes('cannot place')), `${src}: ${errors.join(' | ')}`);
+  }
+  // an escape is not unescaped and a raw line break ends a string: such a quoted value is not read either
+  for (const sel of [":root[data-variant='ni\\ght']", ':root[data-variant="ni\\ght"]', ":root[data-variant='a\nb']", ":root[data-variant='a\rb']", ":root[data-variant='a\fb']"]) {
+    assert.equal(rootConds(sel), null, JSON.stringify(sel));
+  }
+  // what is valid stays placed: identifiers (`-a`, `--a`, `_a` and `é` too), quoted values of any other text, and a list of plain :root rules
+  for (const [src, attrs, want] of [
+    [':root[data-variant=night] { --ink: #111111; }', night, '#111111'],
+    [':root[data-variant=-a] { --ink: #111111; }', { 'data-variant': '-a' }, '#111111'],
+    [':root[data-variant=--a] { --ink: #111111; }', { 'data-variant': '--a' }, '#111111'],
+    [':root[data-variant=_a] { --ink: #111111; }', { 'data-variant': '_a' }, '#111111'],
+    [':root[data-variant=\u00e9] { --ink: #111111; }', { 'data-variant': '\u00e9' }, '#111111'],
+    [":root[data-variant='02'] { --ink: #111111; }", { 'data-variant': '02' }, '#111111'],
+    [':root[data-variant="a.b"] { --ink: #111111; }', { 'data-variant': 'a.b' }, '#111111'],
+    [":root[data-variant='-1'] { --ink: #111111; }", { 'data-variant': '-1' }, '#111111'],
+    [":root[data-variant='a;b'] { --ink: #111111; }", { 'data-variant': 'a;b' }, '#111111'],
+    [':root, :root[data-variant=night] { --ink: #111111; }', {}, '#111111'],
+    [':root[data-variant=night], :root[data-tone=sun] { --ink: #111111; }', { 'data-tone': 'sun' }, '#111111'],
+    [':root[data-variant=night], :root[data-tone=sun] { --ink: #111111; }', { 'data-tone': 'moon' }, '#ffffff'],
+  ]) {
+    assert.equal(inkFor(src, attrs), want, src);
+    assert.deepEqual(unsupportedRootRules(src), [], src);
+  }
+  // a list with no :root in it is about something else
+  assert.deepEqual(unsupportedRootRules('.x, 1q { --ink: #111111; }'), []);
 });
 
 test('cascade: more conditions win over source order, then later wins', () => {
