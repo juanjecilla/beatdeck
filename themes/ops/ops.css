@@ -1,0 +1,143 @@
+/*
+ * beatdeck · Ops theme.
+ *
+ * An operations console. A near-black ground with a faint 60 px grid; cards with a hairline border and a bright head line;
+ * chips with an LED; numbers in tabular Geist Mono, large; a rule that is a short bright bar over a long hairline.
+ * Variants: night (the default, a dark console) and day (a light one). Tones: incident (a deep red ground, amber ink for
+ * the alert) and recovery (a deep green one): one scene's own ground, dark in both variants.
+ *
+ * Fonts: Geist and Geist Mono (SIL OFL). npm: @fontsource-variable/geist, @fontsource-variable/geist-mono.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- ops` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+:root {
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): small radii, hairline borders, no shadow */
+  --radius: 10px;
+  --radius-pill: 999px;
+  --border: 1px;
+  --rule-weight: 4px;
+  --shadow: none;
+
+  /* night: a dark console */
+  --bg: #0b0f14;
+  --surface: #121922;
+  --ink: #e6edf5;
+  --ink-2: #b4c0cf;
+  --ink-3: #8d9bb0;
+  --hair: rgba(160, 190, 230, 0.14);
+  --hair-strong: rgba(160, 190, 230, 0.34);
+  --accent: #4cc9f0;
+  --accent-strong: #7fdcf7;
+  --hl: #4cc9f0;           /* the highlight: .mark */
+  --hl-ink: #04141c;
+  --grid: rgba(160, 190, 230, 0.045);   /* the console grid (decoration) */
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff6b6b;
+  --op-accent: #4cc9f0;
+  --op-accent-strong: #0a6a8f;
+
+  /* code (CodeBlock): a console pane, cool colours */
+  --code-bg: #0e1620; --code-plain: #e6edf5; --code-kw: #c3a6ff; --code-str: #7fe0b0; --code-num: #ffbd7a;
+  --code-com: #7f8da3; --code-doc: #9aa9bf; --code-dtag: #6fe3e0; --code-ann: #ffd37a; --code-fn: #6fb7ff;
+  --code-type: #e0a8ff; --code-prop: #ff9fc0; --code-tag: #ff8f8f; --code-attr: #ffd37a; --code-flag: #6fb7ff; --code-var: #ff9fc0; --code-err: #ff8a8a;
+}
+
+/* ── day: a light console ─────────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-variant='day'] {
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --ink: #0f1722;
+  --ink-2: #344154;
+  --ink-3: #4a586d;
+  --hair: rgba(15, 23, 34, 0.12);
+  --hair-strong: rgba(15, 23, 34, 0.32);
+  --accent: #0a6a9c;
+  --accent-strong: #07507a;
+  --hl: #0a6a9c;
+  --hl-ink: #ffffff;
+  --grid: rgba(15, 23, 34, 0.05);
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+}
+
+/* ── incident: a deep red ground, amber alert ─────────────────────────────────────────────────────────────────────── */
+:root[data-tone='incident'] {
+  --bg: #3a0d12;
+  --surface: #4c141a;
+  --ink: #fff1f0;
+  --ink-2: #ffd9d5;
+  --ink-3: #f2b8b2;
+  --hair: rgba(255, 241, 240, 0.2);
+  --hair-strong: rgba(255, 241, 240, 0.5);
+  --accent: #ffb347;
+  --accent-strong: #ffcb7a;
+  --hl: #ffb347;
+  --hl-ink: #3a0d12;
+  --grid: rgba(255, 241, 240, 0.05);
+
+  --ok: #b8f5cf;
+  --warning: #ffe08a;
+  --fault: #ffffff;
+}
+
+/* ── recovery: a deep green ground ────────────────────────────────────────────────────────────────────────────────── */
+:root[data-tone='recovery'] {
+  --bg: #0a2a1c;
+  --surface: #103a28;
+  --ink: #effff6;
+  --ink-2: #cdeedd;
+  --ink-3: #a4d6bb;
+  --hair: rgba(239, 255, 246, 0.2);
+  --hair-strong: rgba(239, 255, 246, 0.5);
+  --accent: #5ef0a0;
+  --accent-strong: #8ff5bf;
+  --hl: #5ef0a0;
+  --hl-ink: #0a2a1c;
+  --grid: rgba(239, 255, 246, 0.05);
+
+  --ok: #8cf0b8;
+  --warning: #ffd36b;
+  --fault: #ff9a90;
+}
+
+/* ── the stage: a 60 px console grid ──────────────────────────────────────────────────────────────────────────────── */
+.stage {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+
+/* ── type: Geist for statements and sentences, Geist Mono for every label and number ──────────────────────────────── */
+.t-statement { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.035em; line-height: 1; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 400; letter-spacing: -0.012em; line-height: 1.28; }
+.t-numeral { font-family: var(--font-mono); font-weight: 500; letter-spacing: -0.05em; line-height: 0.95; font-variant-numeric: tabular-nums; color: var(--accent); }
+.t-meta { font-family: var(--font-mono); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-mono); font-size: 22px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* a card with a bright head line */
+.panel { border-top: 2px solid var(--accent); }
+/* a status chip: an LED, then the word */
+.chip { font-family: var(--font-mono); font-size: 22px; font-weight: 500; letter-spacing: 0.08em; color: var(--ink-2); border: 1px solid var(--hair-strong); }
+.chip::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); }
+.chip.on { color: var(--accent); border-color: var(--accent); }
+.chip.on::before { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+/* a short bright bar over a long hairline */
+.rule { background: linear-gradient(90deg, var(--accent) 0 72px, var(--hair-strong) 72px); }
+.rule.accent { background: var(--accent); }
+
+/* emphasis: a filled block */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.2em; margin: 0 -0.04em; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

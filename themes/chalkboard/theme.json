@@ -1,0 +1,32 @@
+{
+  "name": "chalkboard",
+  "title": "Chalkboard",
+  "summary": "A classroom board: chalk lettering on green slate with dust smudges and a wooden frame, or marker on a whiteboard.",
+  "packages": [
+    "@fontsource/caveat-brush",
+    "@fontsource/kalam"
+  ],
+  "fonts": [
+    "400 100px \"Caveat Brush\"",
+    "400 32px Kalam",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["chalk", "marker"],
+      "default": "chalk"
+    }
+  },
+  "darkVariant": "chalk",
+  "room": "both",
+  "tones": {
+    "02": "black",
+    "07": "blue"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"]
+    ]
+  }
+}

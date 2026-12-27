@@ -1,0 +1,153 @@
+/*
+ * beatdeck · Chalkboard theme.
+ *
+ * A classroom board. `chalk` (the default) is white chalk on green slate: a few dust smudges, a wooden frame, a soft glow
+ * around the lettering, panels drawn as hand-ruled boxes with an uneven corner. `marker` is its bright twin: dark marker on a
+ * whiteboard with an aluminium rim. Tones: black (a menu board, orange chalk) and blue (a blue slate, yellow chalk); they are
+ * dark in both variants, a scene's own board.
+ *
+ * Fonts: Caveat Brush (SIL OFL) for the lettering, Kalam (SIL OFL) for words, JetBrains Mono (already in beatdeck) for code.
+ * npm: @fontsource/caveat-brush, @fontsource/kalam.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- chalkboard` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource/caveat-brush';
+@import '@fontsource/kalam';
+
+:root {
+  --font-sans: 'Kalam', 'Segoe Print', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-hand: 'Caveat Brush', 'Segoe Script', cursive;
+
+  /* shape (themes/kit/kit.css): a box ruled by hand, with one uneven corner */
+  --radius: 14px;
+  --radius-pill: 999px;
+  --border: 3px;
+  --rule-weight: 6px;
+  --frame: var(--ink-3);
+  --shadow: none;
+
+  /* chalk: white chalk on green slate */
+  --bg: #1f3b33;
+  --surface: rgba(255, 255, 255, 0.06);
+  --ink: #f5f2e6;
+  --ink-2: #dedbcc;
+  --ink-3: #b8c6bb;
+  --hair: rgba(245, 242, 230, 0.2);
+  --hair-strong: rgba(245, 242, 230, 0.5);
+  --accent: #ffd966;       /* yellow chalk */
+  --accent-strong: #ffe699;
+  --hl: #ffd966;           /* the highlight: .mark, .chip.on */
+  --hl-ink: #1f3b33;
+  --rim: #7a5430;          /* the wooden frame (decoration) */
+  --smudge: rgba(255, 255, 255, 0.05);   /* chalk dust on the board (decoration) */
+  --dust: rgba(245, 242, 230, 0.28);     /* the glow around chalk lettering (decoration) */
+
+  --ok: #6ee09a;
+  --warning: #ffd36b;
+  --fault: #ffa59b;
+  --op-accent: #ffd966;
+  --op-accent-strong: #1f3b33;
+
+  /* code (CodeBlock): a darker slate, chalk-bright colours */
+  --code-bg: #14261f; --code-plain: #f5f2e6; --code-kw: #ffb3a6; --code-str: #a6efc0; --code-num: #ffd966;
+  --code-com: #9fb5a8; --code-doc: #bccbc0; --code-dtag: #90e6e0; --code-ann: #ffc98a; --code-fn: #9fd0ff;
+  --code-type: #e0bdff; --code-prop: #ffb8d4; --code-tag: #ffa59b; --code-attr: #ffe28a; --code-flag: #9fd0ff; --code-var: #ffb8d4; --code-err: #ffa8a8;
+}
+
+/* ── marker: dark marker on a whiteboard ──────────────────────────────────────────────────────────────────────────── */
+:root[data-variant='marker'] {
+  --bg: #f6f7f4;
+  --surface: rgba(10, 85, 200, 0.06);
+  --ink: #141b2d;
+  --ink-2: #2e3a55;
+  --ink-3: #46526e;
+  --hair: rgba(20, 27, 45, 0.14);
+  --hair-strong: rgba(20, 27, 45, 0.45);
+  --accent: #0a55c8;       /* blue marker */
+  --accent-strong: #08429c;
+  --hl: #ffe45c;
+  --hl-ink: #141b2d;
+  --rim: #aeb5c1;
+  --smudge: rgba(20, 27, 45, 0.04);
+  --dust: rgba(0, 0, 0, 0);
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+  --op-accent: #8fb3ff;
+  --op-accent-strong: #141b2d;
+}
+
+/* ── black: a menu board, orange chalk ────────────────────────────────────────────────────────────────────────────── */
+:root[data-tone='black'] {
+  --bg: #141414;
+  --surface: rgba(255, 255, 255, 0.07);
+  --ink: #f6f1e4;
+  --ink-2: #dcd6c6;
+  --ink-3: #b9b4a6;
+  --hair: rgba(246, 241, 228, 0.2);
+  --hair-strong: rgba(246, 241, 228, 0.5);
+  --accent: #ff9f5a;
+  --accent-strong: #ffb98a;
+  --hl: #ff9f5a;
+  --hl-ink: #141414;
+  --rim: #3b3b3b;
+  --smudge: rgba(255, 255, 255, 0.04);
+  --dust: rgba(246, 241, 228, 0.22);
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff7a7a;
+}
+
+/* ── blue: a blue slate, yellow chalk ─────────────────────────────────────────────────────────────────────────────── */
+:root[data-tone='blue'] {
+  --bg: #19324f;
+  --surface: rgba(255, 255, 255, 0.07);
+  --ink: #f4f7ff;
+  --ink-2: #dbe4f5;
+  --ink-3: #b9c9e6;
+  --hair: rgba(244, 247, 255, 0.22);
+  --hair-strong: rgba(244, 247, 255, 0.5);
+  --accent: #ffe28a;
+  --accent-strong: #fff0b8;
+  --hl: #ffe28a;
+  --hl-ink: #19324f;
+  --rim: #7a5430;
+  --smudge: rgba(255, 255, 255, 0.05);
+  --dust: rgba(244, 247, 255, 0.26);
+
+  --ok: #7be3a4;
+  --warning: #ffd36b;
+  --fault: #ffa59b;
+}
+
+/* ── the stage: dust smudges and a frame ──────────────────────────────────────────────────────────────────────────── */
+.stage {
+  background-image:
+    radial-gradient(58% 42% at 22% 28%, var(--smudge), transparent 72%),
+    radial-gradient(52% 38% at 78% 72%, var(--smudge), transparent 74%),
+    radial-gradient(40% 30% at 60% 12%, var(--smudge), transparent 75%);
+  box-shadow: inset 0 0 0 18px var(--rim), inset 0 0 0 20px rgba(0, 0, 0, 0.28);
+}
+
+/* ── type: lettering is Caveat Brush, words are Kalam ─────────────────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-hand); font-weight: 400; letter-spacing: 0.005em; line-height: 1; white-space: nowrap; text-shadow: 0 0 10px var(--dust); }
+.t-editorial { font-family: var(--font-sans); font-weight: 400; letter-spacing: 0; line-height: 1.25; text-shadow: 0 0 6px var(--dust); }
+.t-numeral { font-family: var(--font-hand); font-weight: 400; letter-spacing: 0; line-height: 0.9; color: var(--accent); text-shadow: 0 0 12px var(--dust); }
+.t-meta { font-family: var(--font-sans); font-weight: 400; letter-spacing: 0.02em; text-transform: none; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-hand); font-size: 30px; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.panel { border-radius: 16px 6px 14px 8px / 8px 14px 6px 16px; }
+.chip { font-family: var(--font-sans); font-size: 24px; font-weight: 400; letter-spacing: 0.04em; text-transform: none; color: var(--ink); border: 2px solid var(--ink-3); }
+.chip.on { color: var(--hl-ink); background: var(--hl); border-color: var(--hl); }
+/* a chalk line: broken, with a rounded end */
+.rule { border-radius: 6px; background: repeating-linear-gradient(90deg, var(--accent) 0 34px, transparent 34px 40px); }
+.rule.accent { background: repeating-linear-gradient(90deg, var(--accent) 0 34px, transparent 34px 40px); }
+
+/* emphasis: a block of chalk behind the words */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.22em; margin: 0 -0.05em; border-radius: 0.3em 0.7em 0.35em 0.6em / 0.6em 0.35em 0.7em 0.3em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

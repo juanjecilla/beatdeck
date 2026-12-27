@@ -64,6 +64,16 @@ Talk projects update with `npm run upgrade` (see README → Updating a talk).
   gradient text; night and day variants, violet and teal tones; its `theme.json` checks the text tokens on each glow's brightest
   point). New font packages, all SIL OFL 1.1: `@fontsource-variable/roboto-flex`, `@fontsource/bangers`, `@fontsource/comic-neue`,
   `@fontsource-variable/caveat`, `@fontsource/patrick-hand` and `@fontsource-variable/outfit`.
+- **Four more themes (extras)**, new looks written for the collection (each with its own README, preview and `theme:check` at 0 failures):
+  **chalkboard** (a classroom board: chalk lettering on green slate with dust smudges and a wooden frame, hand-ruled boxes; `chalk`
+  and `marker` (a whiteboard) variants, black and blue tones), **deco** (Art Deco: black lacquer and gold leaf, a sunburst fan, a
+  matted double frame, double rules, Limelight lettering; `noir` and `ivory` variants, emerald and ruby tones), **gothic** (an
+  illuminated manuscript: parchment with aged edges, UnifrakturCook blackletter, EB Garamond, rubric red, gold leaf; `parchment`
+  and `vigil` variants, rubric and lapis tones; the aged edge is checked as an opaque `--burnt` colour) and **ops** (an operations
+  console: a faint grid, hairline cards, LED chips, tabular Geist Mono numerals; `night` and `day` variants, incident and
+  recovery tones). New font packages, all SIL OFL 1.1: `@fontsource/caveat-brush`, `@fontsource/kalam`, `@fontsource/limelight`,
+  `@fontsource-variable/josefin-sans`, `@fontsource/unifrakturcook`, `@fontsource-variable/eb-garamond`, `@fontsource-variable/geist`
+  and `@fontsource-variable/geist-mono`.
 - **`npm run init -- --theme <name>`** takes any theme of the collection (`neutral` and `light` work as before; an unknown name
   stops before anything is deleted and lists the valid ones). It wires the theme module into `deck/index.tsx` (the imports,
   `fonts`, `variants`, `VariantToggle`, `ToneTheme` and a `deck/tones.ts`), sets the page's colour scheme from the theme's room and

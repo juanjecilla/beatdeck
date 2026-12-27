@@ -1,0 +1,33 @@
+{
+  "name": "deco",
+  "title": "Deco",
+  "summary": "Art Deco: black lacquer and gold leaf, a sunburst fan, double rules and a matted frame; Limelight lettering with wide-set Josefin Sans. An ivory twin for bright rooms.",
+  "packages": [
+    "@fontsource/limelight",
+    "@fontsource-variable/josefin-sans"
+  ],
+  "fonts": [
+    "400 100px Limelight",
+    "400 32px \"Josefin Sans Variable\"",
+    "600 32px \"Josefin Sans Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["noir", "ivory"],
+      "default": "noir"
+    }
+  },
+  "darkVariant": "noir",
+  "room": "both",
+  "tones": {
+    "02": "emerald",
+    "07": "ruby"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"]
+    ]
+  }
+}

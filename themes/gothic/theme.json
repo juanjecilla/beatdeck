@@ -1,0 +1,37 @@
+{
+  "name": "gothic",
+  "title": "Gothic",
+  "summary": "An illuminated manuscript: parchment with aged edges, blackletter lettering, red rubrics, gold leaf, EB Garamond text. A candle-lit night twin.",
+  "packages": [
+    "@fontsource/unifrakturcook",
+    "@fontsource-variable/eb-garamond"
+  ],
+  "fonts": [
+    "700 100px UnifrakturCook",
+    "400 32px \"EB Garamond Variable\"",
+    "500 32px \"EB Garamond Variable\"",
+    "italic 400 60px \"EB Garamond Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["parchment", "vigil"],
+      "default": "parchment"
+    }
+  },
+  "darkVariant": "vigil",
+  "room": "both",
+  "tones": {
+    "02": "rubric",
+    "07": "lapis"
+  },
+  "contrast": {
+    "pairs": [
+      ["ink", "burnt"],
+      ["ink-3", "burnt"],
+      ["accent", "burnt"],
+      ["hl-ink", "hl"]
+    ]
+  }
+}

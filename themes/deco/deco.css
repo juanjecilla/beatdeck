@@ -1,0 +1,146 @@
+/*
+ * beatdeck · Deco theme.
+ *
+ * Art Deco, 1925: black lacquer and gold leaf. A sunburst fan opens from the top centre and fades out; the stage is matted
+ * behind a double gold line; panels have a double gold border; the rule is a thick line over a thin one; corners are square;
+ * lettering is Limelight, labels are Josefin Sans, wide-set capitals. Variants: noir (the default) and ivory (cream paper, black
+ * ink, bronze for gold). Tones: emerald and ruby, jewel grounds that are one scene's own, dark in both variants.
+ *
+ * Fonts: Limelight (SIL OFL), Josefin Sans (SIL OFL), JetBrains Mono (already in beatdeck).
+ * npm: @fontsource/limelight, @fontsource-variable/josefin-sans.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- deco` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource/limelight';
+@import '@fontsource-variable/josefin-sans';
+
+:root {
+  --font-sans: 'Josefin Sans Variable', 'Century Gothic', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-display: 'Limelight', 'Poiret One', serif;
+
+  /* shape (themes/kit/kit.css): square, with a double gold line (the .panel sets `double`) */
+  --radius: 0px;
+  --radius-pill: 0px;
+  --border: 4px;
+  --rule-weight: 8px;
+  --frame: var(--gold);
+  --shadow: none;
+
+  /* noir: black lacquer, gold leaf */
+  --bg: #0e0d0b;
+  --surface: #1a1813;
+  --ink: #f6ecd2;
+  --ink-2: #ddd0ac;
+  --ink-3: #bfae82;
+  --hair: rgba(217, 180, 74, 0.28);
+  --hair-strong: rgba(217, 180, 74, 0.7);
+  --accent: #d9b44a;
+  --accent-strong: #f0cd6a;
+  --hl: #d9b44a;           /* the highlight: .mark, .chip.on */
+  --hl-ink: #0e0d0b;
+  --gold: #d9b44a;         /* the leaf: frame, double rules, chip outline (decoration) */
+  --ray: rgba(217, 180, 74, 0.07);   /* the sunburst fan (decoration) */
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff6b6b;
+  --op-accent: #d9b44a;
+  --op-accent-strong: #7a5a00;
+
+  /* code (CodeBlock): lacquer with jewel colours */
+  --code-bg: #17140f; --code-plain: #f6ecd2; --code-kw: #e8c15a; --code-str: #8fd9b0; --code-num: #f0a67a;
+  --code-com: #9a8f73; --code-doc: #b8ab88; --code-dtag: #7fd0cf; --code-ann: #e8c15a; --code-fn: #9fc4ff;
+  --code-type: #d9a8e8; --code-prop: #f2a9b8; --code-tag: #f08f7a; --code-attr: #f0d27a; --code-flag: #9fc4ff; --code-var: #f2a9b8; --code-err: #ff9d9d;
+}
+
+/* ── ivory: cream paper, black ink, bronze for gold ───────────────────────────────────────────────────────────────── */
+:root[data-variant='ivory'] {
+  --bg: #f5eedb;
+  --surface: #fffaf0;
+  --ink: #14110c;
+  --ink-2: #3a3326;
+  --ink-3: #52493a;
+  --hair: rgba(20, 17, 12, 0.16);
+  --hair-strong: rgba(20, 17, 12, 0.5);
+  --accent: #7a5a00;
+  --accent-strong: #5c4300;
+  --hl: #14110c;
+  --hl-ink: #f0cd6a;
+  --gold: #b8902a;
+  --ray: rgba(184, 144, 42, 0.14);
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+}
+
+/* ── emerald: a deep green ground, gold and cream ─────────────────────────────────────────────────────────────────── */
+:root[data-tone='emerald'] {
+  --bg: #0a3328;
+  --surface: #0f4535;
+  --ink: #f6ecd2;
+  --ink-2: #dce8d6;
+  --ink-3: #b6d1c1;
+  --hair: rgba(227, 193, 90, 0.3);
+  --hair-strong: rgba(227, 193, 90, 0.72);
+  --accent: #e3c15a;
+  --accent-strong: #f2d886;
+  --hl: #e3c15a;
+  --hl-ink: #0a3328;
+  --gold: #e3c15a;
+  --ray: rgba(227, 193, 90, 0.09);
+
+  --ok: #9af5c0;
+  --warning: #ffd36b;
+  --fault: #ffb4a8;
+}
+
+/* ── ruby: a deep burgundy ground, gold and cream ─────────────────────────────────────────────────────────────────── */
+:root[data-tone='ruby'] {
+  --bg: #3d0b19;
+  --surface: #521424;
+  --ink: #f8ecd6;
+  --ink-2: #ecd5cc;
+  --ink-3: #dbb8b0;
+  --hair: rgba(240, 205, 106, 0.3);
+  --hair-strong: rgba(240, 205, 106, 0.72);
+  --accent: #f0cd6a;
+  --accent-strong: #f8e09a;
+  --hl: #f0cd6a;
+  --hl-ink: #3d0b19;
+  --gold: #f0cd6a;
+  --ray: rgba(240, 205, 106, 0.09);
+
+  --ok: #9af5c0;
+  --warning: #ffd36b;
+  --fault: #ffc2b8;
+}
+
+/* ── the stage: a sunburst fan from the top centre, matted behind a double gold line ─────────────────────────────── */
+.stage {
+  background-image:
+    radial-gradient(130% 95% at 50% 0%, transparent 0%, var(--bg) 82%),
+    repeating-conic-gradient(from 178.5deg at 50% -6%, var(--ray) 0deg 3deg, transparent 3deg 9deg);
+  box-shadow: inset 0 0 0 14px var(--bg), inset 0 0 0 16px var(--gold), inset 0 0 0 21px var(--bg), inset 0 0 0 22px var(--gold);
+}
+
+/* ── type: Limelight for the lettering, Josefin Sans in wide-set capitals for the rest ────────────────────────────── */
+.t-statement { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.01em; line-height: 1.04; white-space: nowrap; }
+.t-editorial { font-family: var(--font-sans); font-weight: 400; letter-spacing: 0.01em; line-height: 1.3; }
+.t-numeral { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.02em; line-height: 0.92; color: var(--accent); }
+.t-meta { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-size: 24px; font-weight: 600; letter-spacing: 0.34em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.panel { border-style: double; }
+.chip { font-family: var(--font-sans); font-size: 22px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); border: 1px solid var(--gold); }
+.chip.on { color: var(--hl-ink); background: var(--hl); border-color: var(--hl); }
+/* a thick line over a thin one */
+.rule { background: none; border-top: 3px solid var(--gold); border-bottom: 1px solid var(--gold); }
+.rule.accent { background: none; }
+
+/* emphasis: a block of gold (or black, in ivory) behind the words */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.22em; margin: 0 -0.05em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

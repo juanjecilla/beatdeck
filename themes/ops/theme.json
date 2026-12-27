@@ -1,0 +1,33 @@
+{
+  "name": "ops",
+  "title": "Ops",
+  "summary": "An operations console: a near-black ground with a faint grid, hairline cards, LED chips, tabular mono numerals in Geist; a light day console twin.",
+  "packages": [
+    "@fontsource-variable/geist",
+    "@fontsource-variable/geist-mono"
+  ],
+  "fonts": [
+    "600 100px \"Geist Variable\"",
+    "400 32px \"Geist Variable\"",
+    "500 32px \"Geist Mono Variable\"",
+    "400 32px \"Geist Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["night", "day"],
+      "default": "night"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "incident",
+    "07": "recovery"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"]
+    ]
+  }
+}
