@@ -1,0 +1,26 @@
+{
+  "name": "notebook",
+  "title": "Notebook",
+  "summary": "Handwritten notes on graph paper: blue pen, a red pen for emphasis, a yellow highlighter, sticky notes for panels.",
+  "packages": [
+    "@fontsource-variable/caveat",
+    "@fontsource/patrick-hand"
+  ],
+  "fonts": [
+    "700 100px \"Caveat Variable\"",
+    "600 60px \"Caveat Variable\"",
+    "400 32px \"Patrick Hand\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {},
+  "room": "bright",
+  "tones": {
+    "02": "sticky",
+    "07": "cover"
+  },
+  "contrast": {
+    "pairs": [
+      ["hl-ink", "hl"]
+    ]
+  }
+}

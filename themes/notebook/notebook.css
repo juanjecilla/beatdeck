@@ -1,0 +1,126 @@
+/*
+ * beatdeck · Notebook theme.
+ *
+ * Handwritten notes on graph paper: a blue pen for the words (Caveat), a red pen for emphasis, a yellow highlighter, sticky
+ * notes for panels (a flat yellow card with a hard soft-edged shadow), dashed chips, a hand-drawn blob for the marker.
+ * One look, for bright rooms. Tones: sticky (the whole stage is a yellow note) and cover (a deep blue notebook cover with
+ * white pen).
+ *
+ * Fonts: Caveat (SIL OFL), Patrick Hand (SIL OFL), JetBrains Mono (already in beatdeck).
+ * npm: @fontsource-variable/caveat, @fontsource/patrick-hand.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- notebook` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource-variable/caveat';
+@import '@fontsource/patrick-hand';
+
+:root {
+  --font-sans: 'Patrick Hand', 'Segoe Print', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-hand: 'Caveat Variable', 'Segoe Script', cursive;
+
+  /* shape (themes/kit/kit.css): a sticky note has no outline, only a flat shadow; chips are dashed (below) */
+  --radius: 4px;
+  --radius-pill: 999px;
+  --border: 0px;
+  --rule-weight: 7px;
+  --frame: var(--ink-3);
+  --shadow: 4px 6px 0 var(--shade);
+
+  --bg: #fbfaf2;
+  --surface: #fff2a0;
+  --ink: #1b2a6b;
+  --ink-2: #303f84;
+  --ink-3: #46548f;
+  --hair: rgba(27, 42, 107, 0.16);
+  --hair-strong: rgba(27, 42, 107, 0.5);
+  --accent: #b3261e;
+  --accent-strong: #8f1d17;
+  --hl: #ffe45c;           /* the highlighter: .mark, .chip.on */
+  --hl-ink: #1b2a6b;
+  --shade: rgba(27, 42, 107, 0.2);       /* the soft-edged shadow of a note (decoration) */
+  --grid: rgba(70, 120, 190, 0.2);       /* the graph-paper lines (decoration) */
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+  --op-accent: #8fb3ff;
+  --op-accent-strong: #1b2a6b;
+
+  /* code (CodeBlock): the dark navy of a pen, in a pale paper's palette */
+  --code-bg: #172250; --code-plain: #f4f1e4; --code-kw: #ff9a8f; --code-str: #9de6b4; --code-num: #ffe45c;
+  --code-com: #9aa5d6; --code-doc: #b8c0e6; --code-dtag: #8fe3e0; --code-ann: #ffc27a; --code-fn: #9cc8ff;
+  --code-type: #d9b8ff; --code-prop: #ffb3cf; --code-tag: #ff9f8f; --code-attr: #ffe28a; --code-flag: #9cc8ff; --code-var: #ffb3cf; --code-err: #ff9d9d;
+}
+
+/* ── sticky: the whole stage is a yellow note ─────────────────────────────────────────────────────────────────────── */
+:root[data-tone='sticky'] {
+  --bg: #ffee8a;
+  --surface: #fffbe3;
+  --ink: #1b2a6b;
+  --ink-2: #26357a;
+  --ink-3: #36447f;
+  --hair: rgba(27, 42, 107, 0.2);
+  --hair-strong: rgba(27, 42, 107, 0.55);
+  --accent: #a8231b;
+  --accent-strong: #8a1c16;
+  --hl: #1b2a6b;
+  --hl-ink: #ffee8a;
+  --shade: rgba(27, 42, 107, 0.22);
+  --grid: rgba(27, 42, 107, 0.06);
+
+  --ok: #0a5230;
+  --warning: #6b4600;
+  --fault: #8e1a10;
+}
+
+/* ── cover: a deep blue notebook cover, white pen ─────────────────────────────────────────────────────────────────── */
+:root[data-tone='cover'] {
+  --bg: #1a2a6c;
+  --surface: #263987;
+  --ink: #fffaf0;
+  --ink-2: #e9eeff;
+  --ink-3: #cfd8ff;
+  --hair: rgba(255, 250, 240, 0.28);
+  --hair-strong: rgba(255, 250, 240, 0.65);
+  --accent: #ffe45c;
+  --accent-strong: #fff08f;
+  --hl: #ffe45c;
+  --hl-ink: #1a2a6c;
+  --shade: rgba(0, 0, 0, 0.28);
+  --grid: rgba(255, 250, 240, 0.09);
+
+  --ok: #d9ffec;
+  --warning: #fff2c4;
+  --fault: #ffffff;
+}
+
+/* ── the stage: graph paper ───────────────────────────────────────────────────────────────────────────────────────── */
+.stage {
+  background-image:
+    linear-gradient(var(--grid) 2px, transparent 2px),
+    linear-gradient(90deg, var(--grid) 2px, transparent 2px);
+  background-size: 48px 48px;
+  background-position: -1px -1px;
+}
+
+/* ── type: the pen is Caveat, the printed labels are Patrick Hand ─────────────────────────────────────────────────── */
+.t-statement { font-family: var(--font-hand); font-weight: 700; letter-spacing: -0.005em; line-height: 0.95; white-space: nowrap; }
+.t-editorial { font-family: var(--font-hand); font-weight: 600; letter-spacing: 0; line-height: 1.1; }
+.t-numeral { font-family: var(--font-hand); font-weight: 700; letter-spacing: -0.01em; line-height: 0.85; font-variant-numeric: tabular-nums; color: var(--accent); }
+.t-meta { font-family: var(--font-sans); font-weight: 400; letter-spacing: 0.03em; text-transform: none; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-size: 26px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.chip { font-family: var(--font-sans); font-size: 24px; font-weight: 400; letter-spacing: 0.06em; text-transform: none; color: var(--ink); border: 2px dashed var(--ink-3); }
+.chip.on { color: var(--hl-ink); background: var(--hl); border-style: solid; border-color: var(--hl-ink); }
+.rule { border-radius: 7px; background: var(--accent); }
+.rule.accent { background: var(--accent); }
+
+/* emphasis: a highlighter stroke with a hand-drawn edge */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.2em; margin: 0 -0.05em; border-radius: 0.3em 0.9em 0.4em 0.8em / 0.8em 0.4em 0.9em 0.3em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* the code frame keeps its 1px border (CodeBlock sizes the frame for it); the note shadow goes in box-shadow */
+.bd-code { box-shadow: var(--shadow); }

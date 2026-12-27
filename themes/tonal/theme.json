@@ -1,0 +1,32 @@
+{
+  "name": "tonal",
+  "title": "Tonal",
+  "summary": "Soft tonal surfaces and big rounded containers: no outlines, depth by tone, a teal seed with a lavender accent for code; or the same on a dark slate.",
+  "packages": [
+    "@fontsource-variable/roboto-flex"
+  ],
+  "fonts": [
+    "700 100px \"Roboto Flex Variable\"",
+    "400 32px \"Roboto Flex Variable\"",
+    "500 32px \"JetBrains Mono Variable\"",
+    "400 32px \"JetBrains Mono Variable\""
+  ],
+  "variants": {
+    "look": {
+      "attr": "data-variant",
+      "values": ["day", "night"],
+      "default": "day"
+    }
+  },
+  "darkVariant": "night",
+  "room": "both",
+  "tones": {
+    "02": "container",
+    "07": "inverse"
+  },
+  "contrast": {
+    "pairs": [
+      ["sel-ink", "sel"]
+    ]
+  }
+}

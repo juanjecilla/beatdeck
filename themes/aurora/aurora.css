@@ -1,0 +1,167 @@
+/*
+ * beatdeck · Aurora theme.
+ *
+ * Frosted glass over soft aurora glows. The stage is a deep indigo with three blurred lights (teal, violet, blue); panels
+ * are translucent glass with a blur behind them, a thin bright edge and a soft shadow; the rule is a small gradient bar.
+ * Text is never a gradient: it is a flat colour on the ground, so every pair is checkable. Variants: night (the default)
+ * and day (a pale pastel version of the same lights). Tones: violet and teal, a stronger glow over the whole stage.
+ *
+ * The glows are drawn with opaque "peak" tokens (--peak-teal/-violet/-blue): the brightest a light gets, fading to
+ * transparent. `theme.json` checks ink, ink-3 and accent on each peak, so text over a glow still passes.
+ *
+ * Fonts: Outfit (SIL OFL), JetBrains Mono (already in beatdeck). npm: @fontsource-variable/outfit.
+ *
+ * Contract (themes/README.md): every token is hex or rgba() so that `npm run theme:check -- aurora` can read it;
+ * a text colour outside :root is a var().
+ */
+
+@import '@fontsource-variable/outfit';
+
+:root {
+  --font-sans: 'Outfit Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* shape (themes/kit/kit.css): glass cards with a thin bright edge and a soft shadow */
+  --radius: 28px;
+  --radius-pill: 999px;
+  --border: 1px;
+  --rule-weight: 8px;
+  --frame: var(--edge);
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+
+  --bg: #0a0e1f;
+  --surface: rgba(255, 255, 255, 0.07);   /* glass: read as it sits on --bg */
+  --ink: #f1f4ff;
+  --ink-2: #cdd4ec;
+  --ink-3: #a8b2d3;
+  --hair: rgba(255, 255, 255, 0.14);
+  --hair-strong: rgba(255, 255, 255, 0.42);
+  --edge: rgba(255, 255, 255, 0.2);       /* the glass edge (decoration) */
+  --accent: #7ee8d6;
+  --accent-strong: #a8f1e4;
+  --violet: #b9a6ff;                      /* the second end of the rule (decoration) */
+  --hl: #7ee8d6;                          /* the highlight: .mark, .chip.on */
+  --hl-ink: #06241f;
+  --halo: rgba(126, 232, 214, 0.32);      /* the glow behind a headline (decoration) */
+  --peak-teal: #144248;                   /* the brightest each light gets, under text */
+  --peak-violet: #362b6b;
+  --peak-blue: #163459;
+
+  --ok: #3ccf91;
+  --warning: #ffbd2e;
+  --fault: #ff7a7a;
+  --op-accent: #7ee8d6;
+  --op-accent-strong: #00695c;
+
+  /* code (CodeBlock): a deep navy glass, soft pastels */
+  --code-bg: #111936; --code-plain: #e8ecff; --code-kw: #c3b2ff; --code-str: #86efc5; --code-num: #ffd58a;
+  --code-com: #8e9ac4; --code-doc: #aab4dc; --code-dtag: #7eecdc; --code-ann: #ffd58a; --code-fn: #8fc8ff;
+  --code-type: #e3b8ff; --code-prop: #ffb8d2; --code-tag: #ff9f94; --code-attr: #ffe08a; --code-flag: #8fc8ff; --code-var: #ffb8d2; --code-err: #ff9d9d;
+}
+
+/* ── day: the same lights, pastel on a pale ground ──────────────────────────────────────────────────────────────────── */
+:root[data-variant='day'] {
+  --bg: #f2f5ff;
+  --surface: rgba(255, 255, 255, 0.62);
+  --ink: #141a33;
+  --ink-2: #333c60;
+  --ink-3: #465076;
+  --hair: rgba(20, 26, 51, 0.12);
+  --hair-strong: rgba(20, 26, 51, 0.4);
+  --edge: rgba(110, 120, 190, 0.3);
+  --accent: #005a4f;
+  --accent-strong: #004238;
+  --violet: #6b4fd6;
+  --hl: #005a4f;
+  --hl-ink: #e9fffa;
+  --halo: rgba(0, 90, 79, 0);
+  --peak-teal: #bbece9;
+  --peak-violet: #cec0ff;
+  --peak-blue: #bbdaff;
+
+  --ok: #0b6e44;
+  --warning: #7a5200;
+  --fault: #b3170d;
+}
+:root[data-variant='day'] { --shadow: 0 20px 56px rgba(70, 80, 160, 0.2); }
+
+/* ── violet: a deep violet ground, stronger light ─────────────────────────────────────────────────────────────────── */
+:root[data-tone='violet'] {
+  --bg: #1b1048;
+  --surface: rgba(255, 255, 255, 0.09);
+  --ink: #f5f2ff;
+  --ink-2: #dcd5f7;
+  --ink-3: #bdb4e3;
+  --hair: rgba(255, 255, 255, 0.18);
+  --hair-strong: rgba(255, 255, 255, 0.46);
+  --edge: rgba(255, 255, 255, 0.24);
+  --accent: #d2c3ff;
+  --accent-strong: #e3d9ff;
+  --violet: #7ee8d6;
+  --hl: #d2c3ff;
+  --hl-ink: #1b1048;
+  --halo: rgba(210, 195, 255, 0.3);
+  --peak-teal: #1d3a7a;
+  --peak-violet: #3d2790;
+  --peak-blue: #28308c;
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+
+  --ok: #6edc90;
+  --warning: #ffcf5c;
+  --fault: #ff9a90;
+}
+
+/* ── teal: a deep teal ground ─────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-tone='teal'] {
+  --bg: #04282d;
+  --surface: rgba(255, 255, 255, 0.09);
+  --ink: #effffc;
+  --ink-2: #cfeeea;
+  --ink-3: #b0d6d2;
+  --hair: rgba(255, 255, 255, 0.18);
+  --hair-strong: rgba(255, 255, 255, 0.46);
+  --edge: rgba(255, 255, 255, 0.24);
+  --accent: #8ff0de;
+  --accent-strong: #b2f6ea;
+  --violet: #b9a6ff;
+  --hl: #8ff0de;
+  --hl-ink: #04282d;
+  --halo: rgba(143, 240, 222, 0.3);
+  --peak-teal: #0f5a5c;
+  --peak-violet: #2c2f78;
+  --peak-blue: #0d4a66;
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+
+  --ok: #6edc90;
+  --warning: #ffcf5c;
+  --fault: #ff9a90;
+}
+
+/* ── the stage: three blurred lights (teal top-left, violet top-right, blue along the bottom) ─────────────────────── */
+.stage {
+  background-image:
+    radial-gradient(55% 60% at 12% 8%, var(--peak-teal), transparent 70%),
+    radial-gradient(50% 55% at 88% 14%, var(--peak-violet), transparent 72%),
+    radial-gradient(70% 60% at 62% 100%, var(--peak-blue), transparent 74%);
+}
+
+/* ── type ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* flat colour, never a gradient; a soft halo behind the big type */
+.t-statement { font-family: var(--font-sans); font-weight: 700; letter-spacing: -0.035em; line-height: 0.98; white-space: nowrap; text-shadow: 0 0 56px var(--halo); }
+.t-editorial { font-family: var(--font-sans); font-weight: 300; letter-spacing: -0.01em; line-height: 1.2; }
+.t-numeral { font-family: var(--font-sans); font-weight: 800; letter-spacing: -0.045em; line-height: 0.88; font-variant-numeric: tabular-nums; color: var(--accent); text-shadow: 0 0 48px var(--halo); }
+.t-meta { font-family: var(--font-sans); font-weight: 500; letter-spacing: 0.04em; text-transform: none; color: var(--ink-2); }
+.t-eyebrow { font-family: var(--font-sans); font-size: 24px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+
+/* ── furniture ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.panel { -webkit-backdrop-filter: blur(28px) saturate(140%); backdrop-filter: blur(28px) saturate(140%); }
+.chip { font-family: var(--font-sans); font-size: 22px; font-weight: 500; letter-spacing: 0.04em; text-transform: none; color: var(--ink); background: rgba(255, 255, 255, 0.05); }
+.chip.on { color: var(--hl-ink); background: var(--hl); border-color: transparent; }
+.rule { border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--accent), var(--violet)); }
+.rule.accent { background: var(--accent); }
+
+/* emphasis: a filled highlight, rounded */
+.mark { color: var(--hl-ink); background: var(--hl); padding: 0 0.22em; margin: 0 -0.05em; border-radius: 0.34em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* the code frame: a glass edge instead of a solid border colour */
+.bd-code { box-shadow: var(--shadow); }
